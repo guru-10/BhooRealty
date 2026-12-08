@@ -1,0 +1,9 @@
+{
+  "name": "bhoorealty",
+  "main": "preview-worker.mjs",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "build": { "command": "node build.mjs" },
+  "d1_databases": [{ "binding": "DB", "database_name": "bhoorealty-preview", "migrations_dir": "drizzle" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "bhoorealty-preview-media" }]
+}
