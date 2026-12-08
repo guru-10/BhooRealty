@@ -159,17 +159,40 @@ function propertyInventory(p){
      '</td><td><span class="dashboard-status '+(unit.sold?'is-pending':'is-live')+'">'+(unit.sold?'Sold out':'Available')+'</span></td></tr>').join('')+
    '</tbody></table></div></section>';
 }
+function propertyVideo(p){
+ if(!p.video||!URL.canParse(p.video))return '';
+ const url=new URL(p.video);
+ if(url.protocol!=='https:'&&url.protocol!=='http:')return '';
+ const host=url.hostname.replace(/^(www\.|m\.)/,'');
+ const path=url.pathname.split('/').filter(Boolean);
+ let embed='';
+ if(host==='youtu.be'||host==='youtube.com'||host==='youtube-nocookie.com'){
+   const id=host==='youtu.be'?path[0]:path[0]==='watch'?url.searchParams.get('v'):
+     ['shorts','embed','live'].includes(path[0])?path[1]:'';
+   if(/^[\w-]{11}$/.test(id??''))embed='https://www.youtube-nocookie.com/embed/'+id;
+ }else if(host==='vimeo.com'||host==='player.vimeo.com'){
+   const id=path[path[0]==='video'?1:0];
+   if(/^\d+$/.test(id??''))embed='https://player.vimeo.com/video/'+id;
+ }
+ const title=esc(p.title+' property video');
+ const player=embed?'<iframe src="'+esc(embed)+'" title="'+title+'" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>':
+   /\.(mp4|webm|ogv)$/i.test(url.pathname)?'<video src="'+esc(url.href)+'" aria-label="'+title+'" controls playsinline preload="metadata"></video>':
+   link('Watch property video',url.href,'goldBtn');
+ return '<div class="property-video">'+player+'</div>'+
+   (player.startsWith('<a ')?'':link('Open video in a new tab',url.href));
+}
 function detail(p){
  if(!p)throw new Error('Property unavailable.');
+ const video=propertyVideo(p);
  const image=cover(p);
  const photos=[...new Set([image,...pictures(p)].filter(Boolean))];
  const photoButton=(src,index,coverPhoto=false)=>'<button type="button" class="property-photo-trigger'+(coverPhoto?' property-cover':'')+'" data-photo-index="'+index+'" aria-label="Enlarge photo '+(index+1)+' of '+photos.length+'"><img '+(coverPhoto?'':'loading="lazy" ')+'src="'+esc(src)+'" alt="'+esc(p.title+(coverPhoto?' cover image':' photo '+(index+1)))+'"></button>';
  const viewer=photos.length?'<dialog class="property-photo-viewer" aria-label="Property photos"><div class="property-photo-toolbar"><strong>Property photos</strong><button type="button" data-close-photos aria-label="Close photos" autofocus>×</button></div><div class="property-photo-scroll" tabindex="0" role="region" aria-label="Scroll through property photos">'+photos.map((src,index)=>'<figure><img src="'+esc(src)+'" alt="'+esc(p.title+' photo '+(index+1))+'"><figcaption>'+(index+1)+' / '+photos.length+'</figcaption></figure>').join('')+'</div></dialog>':'';
  show(p.title,link('Browse properties','/properties')+
- (photos.length?photoButton(photos[0],0,true):'')+
+ (video||(photos.length?photoButton(photos[0],0,true):''))+
  '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
- (photos.length>1?'<div class="property-gallery">'+photos.slice(1).map((src,index)=>photoButton(src,index+1)).join('')+'</div>':'')+
- '<div class="card-actions">'+(p.video?link('Watch property video',p.video):'')+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
+ (photos.length>(video?0:1)?'<div class="property-gallery">'+photos.slice(video?0:1).map((src,index)=>photoButton(src,index+(video?0:1))).join('')+'</div>':'')+
+ '<div class="card-actions">'+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
  if(!photos.length)return;
  const dialog=content.querySelector('.property-photo-viewer');
  const scroll=dialog.querySelector('.property-photo-scroll');
