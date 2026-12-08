@@ -19,5 +19,19 @@
       "binding": "BUCKET",
       "bucket_name": "bhoorealty-preview-media"
     }
-  ]
+  ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "59521a56-605b-4e5c-93fe-c9bf97c5724e"
+      }
+    ],
+    "r2_buckets": [
+      {
+        "binding": "BUCKET",
+        "bucket_name": "bhoorealty-preview-media"
+      }
+    ]
+  }
 }
