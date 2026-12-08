@@ -21,7 +21,7 @@ const canEnquire=p=>{
  const availability=unitAvailability(p);
  return p.status==='published'&&(!availability.total||availability.available>0);
 };
-const total=p=>pricingMode(p)==='sqft'?p.price*p.area_sqft:p.price;
+const total=p=>pricingMode(p)==='sqft'?(Number(p.area_sqft)>0?p.price*p.area_sqft:null):p.price;
 const priceLabel=p=>{
  const mode=pricingMode(p);
  return mode==='onwards'?'From '+money(p.price)+' onwards':money(p.price)+(mode==='sqft'?' / sq ft':' + taxes');
@@ -31,7 +31,7 @@ function priceSummary(p){
  const inventory=unitAvailability(p);
  const label=inventory.total?(inventory.available?'From '+money(total(p)):'Sold out'):priceLabel(p);
  const note=inventory.total?inventory.available+' of '+inventory.total+' available':
-   pricingMode(p)==='sqft'?'Estimated total '+money(total(p))+' · '+Number(p.area_sqft).toLocaleString('en-IN')+' sq ft':
+   pricingMode(p)==='sqft'&&total(p)!==null?'Estimated total '+money(total(p))+' · '+Number(p.area_sqft).toLocaleString('en-IN')+' sq ft':
    p.area_sqft?Number(p.area_sqft).toLocaleString('en-IN')+' sq ft':'';
  return '<strong class="listing-price">'+label+'</strong>'+(note?'<p class="price-total">'+note+'</p>':'');
 }
