@@ -139,12 +139,29 @@ function propertyInventory(p){
 function detail(p){
  if(!p)throw new Error('Property unavailable.');
  const image=cover(p);
- const gallery=pictures(p).filter(src=>src!==image);
+ const photos=[...new Set([image,...pictures(p)].filter(Boolean))];
+ const photoButton=(src,index,coverPhoto=false)=>'<button type="button" class="property-photo-trigger'+(coverPhoto?' property-cover':'')+'" data-photo-index="'+index+'" aria-label="Enlarge photo '+(index+1)+' of '+photos.length+'"><img '+(coverPhoto?'':'loading="lazy" ')+'src="'+esc(src)+'" alt="'+esc(p.title+(coverPhoto?' cover image':' photo '+(index+1)))+'"></button>';
+ const viewer=photos.length?'<dialog class="property-photo-viewer" aria-label="Property photos"><div class="property-photo-toolbar"><strong>Property photos</strong><button type="button" data-close-photos aria-label="Close photos" autofocus>×</button></div><div class="property-photo-scroll" tabindex="0" role="region" aria-label="Scroll through property photos">'+photos.map((src,index)=>'<figure><img src="'+esc(src)+'" alt="'+esc(p.title+' photo '+(index+1))+'"><figcaption>'+(index+1)+' / '+photos.length+'</figcaption></figure>').join('')+'</div></dialog>':'';
  show(p.title,link('Browse properties','/properties')+
- (image?'<img class="property-cover" src="'+esc(image)+'" alt="'+esc(p.title)+' cover image">':'')+
+ (photos.length?photoButton(photos[0],0,true):'')+
  '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
- (gallery.length?'<div class="property-gallery">'+gallery.map(src=>'<img loading="lazy" src="'+esc(src)+'" alt="'+esc(p.title)+'">').join('')+'</div>':'')+
- '<div class="card-actions">'+(p.video?link('Watch property video',p.video):'')+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>');
+ (photos.length>1?'<div class="property-gallery">'+photos.slice(1).map((src,index)=>photoButton(src,index+1)).join('')+'</div>':'')+
+ '<div class="card-actions">'+(p.video?link('Watch property video',p.video):'')+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
+ if(!photos.length)return;
+ const dialog=content.querySelector('.property-photo-viewer');
+ const scroll=dialog.querySelector('.property-photo-scroll');
+ const figures=scroll.querySelectorAll('figure');
+ const close=dialog.querySelector('[data-close-photos]');
+ let trigger;
+ close.onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>trigger?.focus({preventScroll:true}));
+ for(const button of content.querySelectorAll('[data-photo-index]')){
+   button.onclick=()=>{
+     trigger=button;
+     dialog.showModal();
+     scroll.scrollTop=figures[Number(button.dataset.photoIndex)].offsetTop;
+   };
+ }
 }
 const profileQuestions={
  user:'What kind of property are you looking for?',
