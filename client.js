@@ -307,7 +307,7 @@ function dashboardRow(title,metadata,status,action){
  const tone=status==='Active'?' is-live':['pending','suspended','sold out'].includes(status.toLowerCase())?' is-pending':'';
  return '<div class="dashboard-row"><div class="dashboard-row-text"><strong>'+esc(title)+'</strong><span>'+esc(metadata)+'</span></div><div class="dashboard-row-actions"><span class="dashboard-status'+tone+'">'+esc(status)+'</span>'+action+'</div></div>';
 }
-const listingStatus=p=>({published:'Active',completed:'Sold out',pending:'Pending review'})[p.status]||p.status;
+const listingStatus=p=>({published:'Active',completed:'Sold out',pending:'Pending review',rejected:'Rejected'})[p.status]||p.status;
 function savedForm(id,saved){
  return '<form class="inline-form" data-form="saved-property"><input type="hidden" name="id" value="'+esc(id)+'"><input type="hidden" name="saved" value="'+!saved+'"><button class="dashboard-row-link" type="submit">'+(saved?'Remove saved':'Save property')+'</button></form>';
 }
@@ -341,12 +341,12 @@ function dashboardMetrics(metrics){
  return '<div class="dashboard-metrics">'+metrics.map(([label,value,href])=>
    '<a class="dashboard-metric" href="'+esc(href)+'"><span>'+esc(label)+'</span><strong>'+numberLabel.format(value)+'</strong></a>').join('')+'</div>';
 }
-function pagination(data){
+function pagination(data,pageKey='page',anchor=''){
  if(!data.total)return '';
  const href=page=>{
    const query=new URLSearchParams(params);
-   query.set('page',page);
-   return location.pathname+'?'+query.toString();
+   query.set(pageKey,page);
+   return location.pathname+'?'+query.toString()+anchor;
  };
  return '<nav class="dashboard-pagination" aria-label="Results pages"><span>'+
    numberLabel.format((data.page-1)*data.size+1)+'–'+numberLabel.format(Math.min(data.page*data.size,data.total))+' of '+numberLabel.format(data.total)+
@@ -392,7 +392,19 @@ function managementDashboard(a,d,view){
    const editor=owner?websiteSettingsPath+'?edit=':'/dashboard/listing?id=';
    body=dashboardSection('properties','Property directory',link('Add property',owner?websiteSettingsPath+'?edit=new':'/dashboard/listing','goldBtn'),
      rows(page.items,p=>dashboardRow(p.title,p.area+', '+p.city+' · '+priceLabel(p),listingStatus(p),
-       link(owner&&p.status==='pending'?'Review':'Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')),'No properties yet.')+pagination(page)).html;
+       link('Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')),'No properties yet.')+pagination(page)).html;
+   if(owner){
+     const pending=d.pendingProperties;
+     const reviewRows=rows(pending.items,p=>{
+       const actions='<form data-form="review-listing" class="card-actions"><input type="hidden" name="id" value="'+esc(p.id)+'">'+
+         '<button type="submit" name="decision" value="approve" class="goldBtn">Approve</button>'+
+         '<button type="submit" name="decision" value="reject" class="plain textLink">Reject</button></form>';
+       return dashboardRow(p.title,p.area+', '+p.city+' · '+priceLabel(p),'Pending review',
+         link('View submission',editor+encodeURIComponent(p.id),'dashboard-row-link')+actions);
+     },'No properties are pending review.');
+     body=dashboardSection('pending-review','Pending review','',
+       reviewRows+pagination(pending,'review_page','#dashboard-pending-review')).html+body;
+   }
  }else if(view==='enquiries'){
    title='Enquiries';
    const page=d.activity;
@@ -487,7 +499,7 @@ function listingForm(id,website=false){
  const canPublish=manager&&(website||p.owner_role!=='client');
  const accounts=dashboardData.accounts.filter(x=>x.role==='client').map(x=>[x.id,x.name]);
  show(p.id?'Edit property':'Add property',(website?link('Back to website settings',websiteSettingsPath+'#website-properties'):'')+
- (!canPublish?'<p>Submitted properties stay private until the Super Admin approves them.</p>':website&&p.status==='pending'?'<p>Review this submission and select Approve and publish to make it public.</p>':!p.id&&manager&&!website?'<p>Listings added for a client require Super Admin approval.</p>':'')+
+ (!canPublish?'<p>Submitted properties stay private until the Super Admin approves them.</p>':manager&&['pending','rejected'].includes(p.status)?'<p>'+esc(listingStatus(p))+' · '+link('Back to property reviews','/dashboard/properties#dashboard-pending-review')+'</p>':!p.id&&manager&&!website?'<p>Listings added for a client require Super Admin approval.</p>':'')+
  form(website?'website-listing':'save-listing',(p.id?'<input type="hidden" name="id" value="'+esc(p.id)+'">':'')+
  (!p.id&&manager?field('Client email (optional)','owner_email','','email','placeholder="Leave blank for my account"'):!p.id&&accounts.length?select('Listed for','owner',[[a.id,'My account'],...accounts]):'')+
  field('Property title','title',p.title,'text','required maxlength="140"')+
@@ -508,8 +520,9 @@ function listingForm(id,website=false){
  '<label>Image links (one HTTPS URL per line)<textarea name="pictures" rows="3">'+esc(pictures(p).join('\n'))+'</textarea></label>'+
  '<label>Upload photos (up to 8 total)<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>'+
  field('Video link','video',p.video,'url')+
- select('Listing status','status',canPublish?[['draft','Draft'],['published',website&&p.status==='pending'?'Approve and publish':'Published'],['completed','Sold out'],['archived','Archived'],...(p.status==='pending'?[['pending','Pending review']]:[])]:[['pending','Submit for approval'],['draft','Save as draft']],
-   p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending'),a.role==='client'?'Save listing':'Save property'));
+ (manager&&['pending','rejected'].includes(p.status)?'':select(canPublish?'Listing status':'Submission','status',
+   canPublish?[['draft','Draft'],['published','Published'],['completed','Sold out'],['archived','Archived'],...(p.status==='pending'?[['pending','Pending review']]:[])]:[['pending','Submit for approval'],['draft','Save as draft']],
+   p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending')),a.role==='client'?'Save listing':'Save property'));
  const editor=content.querySelector('form');
  const units=editor.querySelector('.units-editor');
  const add=editor.querySelector('[data-add-unit]');
@@ -551,10 +564,11 @@ if(search)$('#city').onchange=updateAreas;
 content.addEventListener('submit',async e=>{
  if(!e.target.matches('form[data-form]'))return;
  e.preventDefault();
- const f=e.target,type=f.dataset.form,submit=f.querySelector('button[type=submit]');
- const data=Object.fromEntries(new FormData(f));
+ const f=e.target,type=f.dataset.form;
+ const data=Object.fromEntries(new FormData(f,e.submitter));
  for(const input of f.querySelectorAll('input[type=checkbox]')) data[input.name]=input.checked;
- submit.disabled=true;
+ const buttons=f.querySelectorAll('button[type=submit]');
+ for(const button of buttons)button.disabled=true;
  try{
    if(type==='save-listing'||type==='website-listing'){
      data.units=[...f.querySelectorAll('.unit-editor')].map(row=>({
@@ -577,6 +591,13 @@ content.addEventListener('submit',async e=>{
    }
    if(type==='saved-property')data.saved=data.saved==='true';
    const result=await api(type,type==='settings'?{...data,...websiteDraft}:data);
+   if(type==='review-listing'){
+     const next=new URL(location.href);
+     next.searchParams.set('saved','1');
+     next.hash='dashboard-pending-review';
+     location.assign(next);
+     return;
+   }
    if(type==='saved-property'){
      if(route[0]==='dashboard')history.replaceState(null,'','/dashboard#dashboard-saved');
      location.reload();
@@ -600,7 +621,7 @@ content.addEventListener('submit',async e=>{
    }
    location.assign(type==='register'?'/dashboard':'/dashboard?saved=1');
  }catch(error){message(error.message);}
- finally{submit.disabled=false;}
+ finally{for(const button of buttons)button.disabled=false;}
 });
 setExternalLinkTargets(document);
 try{
