@@ -38,6 +38,19 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-
 import {initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
 const auth=initializeAuth(initializeApp(${JSON.stringify(config)}),{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver});
 const form=document.querySelector('form'), status=document.querySelector('[role=status]');
+const modes=[...document.querySelectorAll('[data-mode]')];
+function setMode(register){
+ const submit=form.querySelector('[type=submit]');
+ submit.value=register?'register':'login';
+ submit.textContent=register?'Create account':'Sign in';
+ form.elements.password.autocomplete=register?'new-password':'current-password';
+ form.elements.password.minLength=register?8:0;
+ document.querySelector('#password-hint').hidden=!register;
+ document.querySelector('#reset').hidden=register;
+ for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.mode===submit.value));
+ status.textContent='';
+}
+for(const button of modes)button.onclick=()=>setMode(button.dataset.mode==='register');
 async function action(run){
  document.querySelectorAll('button').forEach(b=>b.disabled=true);
  status.textContent='';
@@ -57,7 +70,7 @@ form.addEventListener('submit',event=>{
  event.preventDefault();
  const {email,password}=form.elements;
  action(async()=>{
-  if(event.submitter.value==='register'){
+  if((event.submitter??form.querySelector('[type=submit]')).value==='register'){
    if(password.value.length<8)throw new Error('Use at least eight characters for your password.');
    const {user}=await createUserWithEmailAndPassword(auth,email.value,password.value);
    await sendEmailVerification(user);
@@ -73,12 +86,7 @@ document.querySelector('#reset').onclick=()=>action(async()=>{
 });
 `;
 
-const authPage = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · BhooRealty preview</title><style>
-body{font:1rem system-ui;background:#f7f3ec;color:#16291f;margin:0;padding:1.25rem} main{max-width:28rem;margin:3rem auto;background:white;padding:1.5rem;border:1px solid #d8dace;border-radius:14px} label{display:grid;gap:.3rem;margin:1rem 0} input,button{font:inherit;padding:.65rem;border:1px solid #819389;border-radius:6px} button{cursor:pointer;background:#f2d498;margin:.2rem .2rem .2rem 0} a{color:inherit} p:empty{display:none}
-</style><main><a href="/">BhooRealty home</a><h1>Sign in or register</h1><p>Use your BhooRealty preview account.</p>
-<form><label>Email<input type="email" name="email" required autocomplete="email"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label>
-<button name="mode" value="login">Sign in</button><button name="mode" value="register">Create account</button><button type="button" id="reset">Reset password</button></form>
-<button type="button" id="google">Continue with Google</button><p role="status" aria-live="polite"></p></main><script type="module" src="/preview-auth.js"></script></html>`;
+const authPage = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Account | BhooRealty</title><style>\n:root{color-scheme:light;font:16px system-ui,sans-serif;color:#1c2e24;background:#f6f3eb}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:clamp(.75rem,4vw,3rem)}.auth{background:#fffefa;border:1px solid #deddd2;border-radius:18px;overflow:hidden;width:min(100%,880px);display:grid;grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr);box-shadow:0 20px 55px #19372916}.brand-panel{background:#173b2d;color:#fff8e9;display:flex;flex-direction:column;justify-content:space-between;gap:3rem;padding:clamp(1.4rem,5vw,3rem)}.brand{color:#f2cc73;text-decoration:none;font-weight:800;letter-spacing:.1em}.brand-panel p{font:clamp(1.5rem,3.7vw,2.6rem)/1.1 Georgia,serif;max-width:12ch;margin:0}.content{padding:clamp(1.25rem,5vw,3rem)}h1{font-size:clamp(1.6rem,4vw,2.3rem);margin:0 0 .9rem;letter-spacing:-.035em}.modes{display:flex;gap:.3rem;background:#edf0e9;border-radius:9px;padding:.25rem;margin-bottom:1.1rem}button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.65;cursor:wait}.modes button{flex:1;color:#1c2e24;border:0;background:transparent;padding:.55rem;border-radius:7px;font-weight:650}.modes button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #10261b26}label{display:grid;gap:.35rem;font-weight:650;margin:.8rem 0}input{width:100%;min-height:45px;padding:.6rem .75rem;background:white;border:1px solid #9eab9e;border-radius:8px;color:inherit}.primary,.google{display:block;width:100%;border-radius:8px;padding:.65rem;font-weight:700;min-height:44px}.primary{background:#eac87f;color:#203427;border:1px solid #eac87f;margin-top:.8rem}.google{background:white;color:#203427;border:1px solid #9eab9e;margin-top:.75rem}.reset{background:none;border:0;color:#315742;text-decoration:underline;padding:.45rem 0}.hint,[role=status]{font-size:.875rem;margin:.45rem 0;line-height:1.4}.hint{color:#536858}[role=status]:empty{display:none}[role=status]{background:#eef2e7;border-radius:8px;padding:.65rem}:focus-visible{outline:2px solid #89652a;outline-offset:3px}@media(max-width:620px){.auth{grid-template-columns:minmax(0,1fr)}.brand-panel{padding:1rem 1.25rem}.brand-panel p{display:none}}\n</style></head><body><main class=\"auth\"><div class=\"brand-panel\"><a class=\"brand\" href=\"/\" aria-label=\"BhooRealty home\">BHOOREALTY</a><p>Find your place in Tirupati.</p></div>\n<section class=\"content\" aria-labelledby=\"account-title\"><h1 id=\"account-title\">Your account</h1>\n<div class=\"modes\" role=\"group\" aria-label=\"Account action\"><button type=\"button\" data-mode=\"login\" aria-pressed=\"true\">Sign in</button><button type=\"button\" data-mode=\"register\" aria-pressed=\"false\">Register</button></div>\n<form><label>Email address<input type=\"email\" name=\"email\" required autocomplete=\"email\"></label><label>Password<input type=\"password\" name=\"password\" required autocomplete=\"current-password\" aria-describedby=\"password-hint\"></label>\n<p id=\"password-hint\" class=\"hint\" hidden>Use at least 8 characters.</p><button type=\"button\" id=\"reset\" class=\"reset\">Forgot password?</button><button name=\"mode\" type=\"submit\" value=\"login\" class=\"primary\">Sign in</button></form>\n<button type=\"button\" id=\"google\" class=\"google\">Continue with Google</button><p role=\"status\" aria-live=\"polite\"></p></section></main><script type=\"module\" src=\"/preview-auth.js\"></script></body></html>";
 
 export default {
   async fetch(request, env) {
