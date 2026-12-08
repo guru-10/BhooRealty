@@ -425,7 +425,12 @@ export default {async fetch(req,env){
      .replaceAll('href="https://www.youtube.com/@bhoorealty"', 'href="'+esc(data.settings.youtube)+'"')
      .replaceAll('href="/landing-video"', 'href="'+esc(data.settings.landing_video||data.settings.youtube)+'"');
    if(section==='dashboard'&&encodedKey==='settings'&&data.me.role==='super_admin')data.copyDefaults=DEFAULT_COPY;
-   html=html.replaceAll('<!-- home-icon -->',()=>'<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a>');
+   const pageNavigation='<nav class="page-navigation" aria-label="Page history">'+
+     '<button type="button" class="icon-action" data-history-step="back" aria-label="Back" title="Back" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg></button>'+
+     '<button type="button" class="icon-action" data-history-step="forward" aria-label="Forward" title="Forward" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>'+
+     '<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a></nav>';
+   html=html.replaceAll('<!-- home-icon -->',()=>pageNavigation);
+   if(u.pathname==='/properties')html=html.replace('<main id="landing">','<main id="landing"><div class="wrap catalog-navigation">'+pageNavigation+'</div>');
    const payload=JSON.stringify(data).replaceAll('<','\\u003c');
    html=html.replace('<a href="/account" class="navcta" id="account">Login / Register</a>',
       '<a href="'+accountHref+'" class="navcta" id="account">'+accountLabel+'</a>')
