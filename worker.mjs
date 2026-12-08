@@ -122,7 +122,7 @@ async function managementDashboard(store,me,view,params){
    if(row)result.accounts=[row];
  }else if(view==='listing'&&!owner||view==='settings'&&owner){
    const key=view==='settings'?str(params.get('edit')):id;
-   const listing=key&&key!=='new'?await first('SELECT * FROM listings WHERE id=?',key):null;
+   const listing=key&&key!=='new'?await first('SELECT l.*, a.role AS owner_role FROM listings l JOIN accounts a ON a.id=l.owner WHERE l.id=?',key):null;
    if(listing)result.listings=[listing];
  }
  return result;
@@ -301,7 +301,9 @@ async function api(req,env,u) {
    const pictures=(Array.isArray(body.pictures)?body.pictures:[]).slice(0,8).map(v=>url(str(v,2000))).filter(Boolean);
    const description=str(body.description,4000);
    assert(title && city && area && description && types.includes(type),'Enter complete property details.');
-   const status=manager && ['draft','published','completed','archived'].includes(body.status) ? body.status : body.status==='draft'?'draft':'pending';
+   const canPublish=owner||(manager&&target.role!=='client');
+   const status=canPublish&&['draft','published','completed','archived'].includes(body.status)
+     ? body.status : body.status==='draft'?'draft':'pending';
    function validatedPrice(mode,amount,size){
      const price=Number(amount);
      const area=size===''||size==null?null:Number(size);
