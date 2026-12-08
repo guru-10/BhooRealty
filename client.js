@@ -392,7 +392,7 @@ function managementDashboard(a,d,view){
    const editor=owner?websiteSettingsPath+'?edit=':'/dashboard/listing?id=';
    body=dashboardSection('properties','Property directory',link('Add property',owner?websiteSettingsPath+'?edit=new':'/dashboard/listing','goldBtn'),
      rows(page.items,p=>dashboardRow(p.title,p.area+', '+p.city+' · '+priceLabel(p),listingStatus(p),
-       link('Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')),'No properties yet.')+pagination(page)).html;
+       link(owner&&p.status==='pending'?'Review':'Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')),'No properties yet.')+pagination(page)).html;
  }else if(view==='enquiries'){
    title='Enquiries';
    const page=d.activity;
@@ -484,8 +484,10 @@ function listingForm(id,website=false){
  const a=home.me,p=dashboardData.listings.find(x=>x.id===id)||{};
  if(id&&!p.id)throw new Error('Property unavailable.');
  const manager=a.role==='super_admin'||(a.role==='admin'&&a.admin_enabled);
+ const canPublish=manager&&(website||p.owner_role!=='client');
  const accounts=dashboardData.accounts.filter(x=>x.role==='client').map(x=>[x.id,x.name]);
  show(p.id?'Edit property':'Add property',(website?link('Back to website settings',websiteSettingsPath+'#website-properties'):'')+
+ (!canPublish?'<p>Submitted properties stay private until the Super Admin approves them.</p>':website&&p.status==='pending'?'<p>Review this submission and select Approve and publish to make it public.</p>':!p.id&&manager&&!website?'<p>Listings added for a client require Super Admin approval.</p>':'')+
  form(website?'website-listing':'save-listing',(p.id?'<input type="hidden" name="id" value="'+esc(p.id)+'">':'')+
  (!p.id&&manager?field('Client email (optional)','owner_email','','email','placeholder="Leave blank for my account"'):!p.id&&accounts.length?select('Listed for','owner',[[a.id,'My account'],...accounts]):'')+
  field('Property title','title',p.title,'text','required maxlength="140"')+
@@ -506,7 +508,8 @@ function listingForm(id,website=false){
  '<label>Image links (one HTTPS URL per line)<textarea name="pictures" rows="3">'+esc(pictures(p).join('\n'))+'</textarea></label>'+
  '<label>Upload photos (up to 8 total)<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>'+
  field('Video link','video',p.video,'url')+
- select('Listing status','status',manager?['draft','published','completed','archived']:['draft','pending'],p.status||'draft'),'Save property'));
+ select('Listing status','status',canPublish?[['draft','Draft'],['published',website&&p.status==='pending'?'Approve and publish':'Published'],['completed','Sold out'],['archived','Archived'],...(p.status==='pending'?[['pending','Pending review']]:[])]:[['pending','Submit for approval'],['draft','Save as draft']],
+   p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending'),a.role==='client'?'Save listing':'Save property'));
  const editor=content.querySelector('form');
  const units=editor.querySelector('.units-editor');
  const add=editor.querySelector('[data-add-unit]');
