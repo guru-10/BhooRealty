@@ -316,8 +316,9 @@ async function api(req,env,u) {
      const price=Number(amount);
      const area=size===''||size==null?null:Number(size);
      assert(pricingModes.some(([key])=>key===mode)&&Number.isSafeInteger(price)&&price>0,'Enter a valid pricing mode and positive price.');
-     assert(area===null||Number.isFinite(area)&&area>0&&area<=1e9,'Enter a valid area in square feet.');
-     assert(!requireArea||mode!=='sqft'||area!==null,'Enter the unit area for per-sq-ft pricing.');
+     // The legacy area_sqft column stores Ankanam counts when the rate unit is Ankanam.
+     assert(area===null||Number.isFinite(area)&&area>0&&area<=1e9,'Enter a valid area in the selected unit.');
+     assert(!requireArea||!rateUnits[mode]||area!==null,'Enter the unit area for unit-rate pricing.');
      return {mode,price,area_sqft:area};
    }
    // Older clients may omit units; preserve inventory on such edits.
