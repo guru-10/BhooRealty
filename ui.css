@@ -329,3 +329,33 @@ html[data-theme="dark"] .listing-price { color:#8fe1b5; }
   cursor: default;
 }
 .catalog-navigation { padding-top: 1rem; }
+
+.dashboard-page {
+  --dashboard-accent: #205d4c;
+  --dashboard-secondary: #53675e;
+  --dashboard-placeholder: #5f7067;
+  --dashboard-tint: #e8f2eb;
+}
+html[data-theme="dark"] .dashboard-page {
+  --dashboard-accent: #a2ddbf;
+  --dashboard-secondary: #b8cdc0;
+  --dashboard-placeholder: #a4bcaf;
+  --dashboard-tint: #253a30;
+}
+.dashboard-page :is(h1, h2, h3, legend, label, .dashboard-metric strong, .dashboard-row-text strong, .dashboard-row-link) {
+  color: var(--dashboard-accent);
+}
+.dashboard-page :is(.dashboard-metric span, .dashboard-row-text span, .dashboard-note, .dashboard-section-head p) {
+  color: var(--dashboard-secondary);
+}
+.dashboard-page :is(input, textarea)::placeholder {
+  color: var(--dashboard-placeholder);
+  opacity: 1;
+}
+.dashboard-page :is(.dashboard-section-head, .dashboard-nav-link.is-current) {
+  background: var(--dashboard-tint);
+}
+.dashboard-page :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--dashboard-accent);
+  outline-offset: 2px;
+}
