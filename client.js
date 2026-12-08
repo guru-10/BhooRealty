@@ -30,6 +30,7 @@ function setExternalLinkTargets(root){
 function show(title,html){
  interior.hidden=false;
  interior.removeAttribute('aria-busy');
+ if(route[0]==='dashboard')interior.classList.add('dashboard-page');
  if(route[0]==='dashboard'&&route[1])interior.classList.add('dashboard-form-page');
  document.title=title+' | BhooRealty';
  $('#workspace-title').textContent=title;
@@ -508,7 +509,7 @@ function listingForm(id,website=false){
  '<fieldset class="settings-editor" data-base-price><legend>Property pricing</legend>'+
  select('Pricing mode','price_unit',pricingModes,pricingMode(p))+
  field('Asking price (₹)','price',p.price,'number','min="1" required')+
- field('Property area (sq ft)','area_sqft',p.area_sqft,'number','min="0.01" step="0.01"')+'</fieldset>'+
+ field('Property area (sq ft, optional)','area_sqft',p.area_sqft,'number','min="0.01" step="0.01" placeholder="e.g. 1,200"')+'</fieldset>'+
  '<section class="panel"><h3>Flats or plots</h3><p>Add units if this is a multi-unit property. The listing uses the lowest available unit price.</p>'+
  '<div class="units-editor">'+unitsOf(p).map(inventoryFields).join('')+'</div>'+
  '<button type="button" class="plain textLink" data-add-unit>+ Add flat or plot</button></section>'+
@@ -528,7 +529,6 @@ function listingForm(id,website=false){
  const add=editor.querySelector('[data-add-unit]');
  const updatePrice=()=>{
    const mode=editor.elements.price_unit.value;
-   editor.elements.area_sqft.required=mode==='sqft';
    editor.elements.price.labels[0].firstChild.textContent=mode==='sqft'?'Price per sq ft (₹)':mode==='onwards'?'Starting amount (₹)':'Fixed price before taxes (₹)';
    for(const row of units.querySelectorAll('.unit-editor')){
      const perFoot=row.querySelector('[name="unit_mode"]').value==='sqft';
