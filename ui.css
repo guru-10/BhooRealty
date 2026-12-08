@@ -331,31 +331,46 @@ html[data-theme="dark"] .listing-price { color:#8fe1b5; }
 .catalog-navigation { padding-top: 1rem; }
 
 .dashboard-page {
-  --dashboard-accent: #205d4c;
-  --dashboard-secondary: #53675e;
-  --dashboard-placeholder: #5f7067;
-  --dashboard-tint: #e8f2eb;
+  --dash-title: #20364b;
+  --dash-label: #354c63;
+  --dash-placeholder: #6b6579;
+  --dash-accent: #285e54;
+  --dash-tint: #e9f2ee;
+  --dash-input: #faf9fc;
+  --dash-rule: #d7dfe5;
 }
 html[data-theme="dark"] .dashboard-page {
-  --dashboard-accent: #a2ddbf;
-  --dashboard-secondary: #b8cdc0;
-  --dashboard-placeholder: #a4bcaf;
-  --dashboard-tint: #253a30;
+  --dash-title: #e2edfa;
+  --dash-label: #c2d5e8;
+  --dash-placeholder: #b8aeca;
+  --dash-accent: #a5dfca;
+  --dash-tint: #263b35;
+  --dash-input: #202b35;
+  --dash-rule: #415767;
 }
-.dashboard-page :is(h1, h2, h3, legend, label, .dashboard-metric strong, .dashboard-row-text strong, .dashboard-row-link) {
-  color: var(--dashboard-accent);
+.dashboard-page :is(h1,h2,h3,.dashboard-row-text strong) { color: var(--dash-title); }
+.dashboard-page :is(label,legend,.dashboard-metric span) { color: var(--dash-label); }
+.dashboard-page :is(.dashboard-row-link,.dashboard-metric strong) { color: var(--dash-accent); }
+.dashboard-page .dashboard-section-head {
+  background: var(--dash-tint);
+  border-bottom: 1px solid var(--dash-rule);
 }
-.dashboard-page :is(.dashboard-metric span, .dashboard-row-text span, .dashboard-note, .dashboard-section-head p) {
-  color: var(--dashboard-secondary);
+.dashboard-page .dashboard-nav-link.is-current {
+  background: var(--dash-tint);
+  color: var(--dash-accent);
+  box-shadow: inset 3px 0 var(--dash-accent);
 }
-.dashboard-page :is(input, textarea)::placeholder {
-  color: var(--dashboard-placeholder);
+.dashboard-page .dashboard-metric { border-inline-start: 3px solid var(--dash-accent); }
+.dashboard-page :is(.portal-form,.directory-filters) :is(input:not([type=checkbox]),textarea,select) {
+  background: var(--dash-input);
+  border-color: var(--dash-rule);
+}
+.dashboard-page :is(input,textarea)::placeholder {
+  color: var(--dash-placeholder);
   opacity: 1;
+  font-weight: 400;
 }
-.dashboard-page :is(.dashboard-section-head, .dashboard-nav-link.is-current) {
-  background: var(--dashboard-tint);
-}
-.dashboard-page :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--dashboard-accent);
+.dashboard-page :is(input,select,textarea):focus-visible {
+  outline: 2px solid var(--dash-accent);
   outline-offset: 2px;
 }
