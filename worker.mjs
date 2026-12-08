@@ -114,7 +114,15 @@ async function managementDashboard(store,me,view,params){
    result.directory=await dashboardPage(store,accountColumns,'FROM accounts'," WHERE id != 'preview-catalog' AND ("+filter+')'+
      (q?' AND (instr(lower(name),lower(?)) OR instr(lower(email),lower(?)) OR instr(phone,?) OR instr(lower(city),lower(?)))':''),bindings,'name COLLATE NOCASE,id',params);
  }else if(view==='properties'){
-   result.properties=await dashboardPage(store,'id,title,city,area,price,price_unit,area_sqft,price_onwards,units,status','FROM listings','',[],'created_at DESC,id DESC',params);
+   const columns='id,title,city,area,price,price_unit,area_sqft,price_onwards,units,status';
+   const order='created_at DESC,id DESC';
+   if(owner){
+     const reviewParams=new URLSearchParams({page:params.get('review_page')||'1'});
+     [result.properties,result.pendingProperties]=await Promise.all([
+       dashboardPage(store,columns,'FROM listings'," WHERE status!='pending'",[],order,params),
+       dashboardPage(store,columns,'FROM listings'," WHERE status='pending'",[],order,reviewParams)
+     ]);
+   }else result.properties=await dashboardPage(store,columns,'FROM listings','',[],order,params);
  }else if(view==='enquiries'){
    result.activity=await dashboardPage(store,'e.id,e.created_at,l.title,a.name AS buyer_name',enquiriesJoin,'',[],'e.created_at DESC,e.id DESC',params);
  }else if((view==='account'&&!owner||view==='suspend'&&owner)&&id){
@@ -302,7 +310,7 @@ async function api(req,env,u) {
    const description=str(body.description,4000);
    assert(title && city && area && description && types.includes(type),'Enter complete property details.');
    const canPublish=owner||(manager&&target.role!=='client');
-   const status=canPublish&&['draft','published','completed','archived'].includes(body.status)
+   const status=manager&&['pending','rejected'].includes(existing?.status)?existing.status:canPublish&&['draft','published','completed','archived'].includes(body.status)
      ? body.status : body.status==='draft'?'draft':'pending';
    function validatedPrice(mode,amount,size){
      const price=Number(amount);
@@ -333,6 +341,12 @@ async function api(req,env,u) {
    const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),url(str(body.video,2000)),status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
    if(existing)await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=?',...values,existing.id);
    else await run('INSERT INTO listings(id,owner,title,city,area,type,price,description,pictures,video,status,cover,price_unit,area_sqft,price_onwards,units) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',crypto.randomUUID(),target.id,...values);
+ } else if(path==='review-listing'){
+   assert(owner,'Super Admin access required.',403);
+   assert(['approve','reject'].includes(body.decision),'Choose Approve or Reject.');
+   const status=body.decision==='approve'?'published':'rejected';
+   const result=await run("UPDATE listings SET status=? WHERE id=? AND status='pending'",status,str(body.id));
+   assert(result.meta.changes,'This property is no longer pending review.',409);
  } else if(path==='saved-property'){
    assert(canOptIn(me.role),'Saving properties is available to Buyers and Clients.',403);
    const propertyId=str(body.id);
