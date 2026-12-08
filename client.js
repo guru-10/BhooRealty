@@ -330,17 +330,21 @@ function directory(accounts,action,label){
 }
 const numberLabel=new Intl.NumberFormat('en-IN');
 function dashboardLayout(title,a,nav,body){
- interior.classList.add('dashboard-page');
- show(title,'<div class="dashboard-layout"><aside class="dashboard-sidebar"><div class="dashboard-identity">'+
-   '<span class="dashboard-avatar" aria-hidden="true">'+esc(a.name.trim().slice(0,1).toUpperCase())+'</span>'+
-   '<div><strong>'+esc(a.name)+'</strong><span>'+esc(roleName[a.role])+'</span></div></div>'+
+ const heading=interior.querySelector('.page-heading');
+ interior.classList.add('dashboard-page','dashboard-workspace');
+ show(title,'<div class="dashboard-layout"><aside class="dashboard-sidebar">'+
+   '<a class="dashboard-brand" href="/"><img src="'+esc($('.brand-logo').src)+'" alt="" width="42" height="42"><strong>BhooRealty</strong></a>'+
    '<nav aria-label="Dashboard">'+nav+'</nav><a class="dashboard-signout" target="_top" href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'+
-   '</aside><div class="dashboard-main">'+(!completedProfile(a)?'<div class="panel"><p>Complete your profile to use all account features.</p>'+
+   '</aside><div class="dashboard-main"><div class="dashboard-topbar">'+
+   '<a class="dashboard-identity" href="/dashboard/profile"><span class="dashboard-avatar" aria-hidden="true">'+esc(a.name.trim().slice(0,1).toUpperCase())+'</span>'+
+   '<div><strong>'+esc(a.name)+'</strong><span>'+esc(roleName[a.role])+'</span></div></a></div>'+
+   (!completedProfile(a)?'<div class="panel"><p>Complete your profile to use all account features.</p>'+
      link('Complete profile','/dashboard/profile','goldBtn')+'</div>':'')+body+'</div></div>');
+ content.querySelector('.dashboard-topbar').prepend(heading);
 }
 function dashboardMetrics(metrics){
  return '<div class="dashboard-metrics">'+metrics.map(([label,value,href])=>
-   '<a class="dashboard-metric" href="'+esc(href)+'"><span>'+esc(label)+'</span><strong>'+numberLabel.format(value)+'</strong></a>').join('')+'</div>';
+   '<a class="dashboard-metric" href="'+esc(href)+'"><span>'+esc(label)+'</span><strong>'+numberLabel.format(value)+'</strong><span class="metric-arrow" aria-hidden="true">↗</span></a>').join('')+'</div>';
 }
 function pagination(data,pageKey='page',anchor=''){
  if(!data.total)return '';
@@ -374,8 +378,10 @@ function managementDashboard(a,d,view){
    body=dashboardMetrics([
      ['Buyers',buyers,'/dashboard/accounts?role=user'],['Clients',clients,'/dashboard/accounts?role=client'],
      ['Active properties',listingTotals.published||0,'/dashboard/properties'],['Enquiries',totals.enquiries,'/dashboard/enquiries']
-   ])+'<div class="analytics-grid">'+chart('Account overview',[['Buyers',buyers],['Clients',clients],['Staff',staff]])+
-   chart('Property status',[['Active',listingTotals.published||0],['Sold out',listingTotals.completed||0],['Pending review',listingTotals.pending||0],['Draft or archived',(listingTotals.draft||0)+(listingTotals.archived||0)]])+'</div>';
+   ])+'<div class="dashboard-overview-grid"><div class="analytics-grid">'+chart('Account overview',[['Buyers',buyers],['Clients',clients],['Staff',staff]])+
+   chart('Property status',[['Active',listingTotals.published||0],['Sold out',listingTotals.completed||0],['Pending review',listingTotals.pending||0],['Draft or archived',(listingTotals.draft||0)+(listingTotals.archived||0)]])+'</div>'+
+     '<section class="dashboard-property-feature"><img src="'+esc($('#heroImage')?.src||'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=80')+'" alt="" loading="lazy">'+
+     '<div><h2>Property portfolio</h2>'+link('Manage properties','/dashboard/properties','goldBtn')+'</div></section></div>';
  }else if(view==='accounts'){
    title='Accounts';
    const page=d.directory;
