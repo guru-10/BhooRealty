@@ -33,7 +33,7 @@ function message(text){
 const field=(label,name,value='',type='text',attrs='')=>'<label>'+label+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>';
 const select=(label,name,items,current)=>'<label>'+label+'<select name="'+name+'">'+options(items,current)+'</select></label>';
 const checkbox=(label,name,checked)=>'<label class="check"><input type="checkbox" name="'+name+'" '+(checked?'checked':'')+'>'+label+'</label>';
-const link=(label,href,css='textLink')=>'<a class="'+css+'" href="'+esc(href)+'">'+label+'</a>';
+const link=(label,href,css='textLink',newTab=false)=>'<a class="'+css+'" href="'+esc(href)+'"'+(newTab?' target="_blank" rel="noopener"':'')+'>'+label+'</a>';
 const idQuery=id=>id?'?id='+encodeURIComponent(id):'';
 const primary=text=>'<button class="goldBtn" type="submit">'+text+'</button>';
 const form=(type,body,label='Save changes')=>'<form class="portal-form" data-form="'+type+'">'+body+primary(label)+'</form>';
@@ -146,7 +146,7 @@ function detail(p){
  (photos.length?photoButton(photos[0],0,true):'')+
  '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
  (photos.length>1?'<div class="property-gallery">'+photos.slice(1).map((src,index)=>photoButton(src,index+1)).join('')+'</div>':'')+
- '<div class="card-actions">'+(p.video?link('Watch property video',p.video):'')+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
+ '<div class="card-actions">'+(p.video?link('Watch property video',p.video,'textLink',true):'')+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
  if(!photos.length)return;
  const dialog=content.querySelector('.property-photo-viewer');
  const scroll=dialog.querySelector('.property-photo-scroll');
