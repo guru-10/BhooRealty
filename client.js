@@ -483,6 +483,7 @@ const theme=localStorage.getItem('bhoo-theme');
 if(theme==='dark'||theme==='light')document.documentElement.dataset.theme=theme;
 if(search)$('#city').onchange=updateAreas;
 content.addEventListener('submit',async e=>{
+ if(!e.target.matches('form[data-form]'))return;
  e.preventDefault();
  const f=e.target,type=f.dataset.form,submit=f.querySelector('button[type=submit]');
  const data=Object.fromEntries(new FormData(f));
