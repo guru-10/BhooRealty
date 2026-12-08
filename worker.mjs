@@ -56,7 +56,7 @@ function renderCatalog(html,listings,locations,settings,params){
  const type=params.get('type')||'';
  const budget=Number(params.get('budget'))||0;
  const visible=listings.filter(p=>(!city||p.city===city)&&(!area||p.area===area)&&
-   (!type||p.type===type)&&(!budget||(p.status==='sample'||canEnquire(p))&&total(p)<=budget));
+   (!type||p.type===type)&&(!budget||(p.status==='sample'||canEnquire(p))&&total(p)!==null&&total(p)<=budget));
  const count=visible.length;
  const results=count?count+(count===1?' property':' properties')+
    (visible.every(p=>p.status==='sample')?' · Example listings':''):'No properties match these filters.';
@@ -312,12 +312,12 @@ async function api(req,env,u) {
    const canPublish=owner||(manager&&target.role!=='client');
    const status=manager&&['pending','rejected'].includes(existing?.status)?existing.status:canPublish&&['draft','published','completed','archived'].includes(body.status)
      ? body.status : body.status==='draft'?'draft':'pending';
-   function validatedPrice(mode,amount,size){
+   function validatedPrice(mode,amount,size,requireArea=false){
      const price=Number(amount);
      const area=size===''||size==null?null:Number(size);
      assert(pricingModes.some(([key])=>key===mode)&&Number.isSafeInteger(price)&&price>0,'Enter a valid pricing mode and positive price.');
      assert(area===null||Number.isFinite(area)&&area>0&&area<=1e9,'Enter a valid area in square feet.');
-     assert(mode!=='sqft'||area!==null,'Enter the area for per-sq-ft pricing.');
+     assert(!requireArea||mode!=='sqft'||area!==null,'Enter the unit area for per-sq-ft pricing.');
      return {mode,price,area_sqft:area};
    }
    // Older clients may omit units; preserve inventory on such edits.
@@ -329,7 +329,7 @@ async function api(req,env,u) {
      assert(label&&!labels.has(label.toLowerCase()),'Enter a unique flat or plot label for each unit.');
      labels.add(label.toLowerCase());
      assert(typeof unit.sold==='boolean','Choose an availability status for each unit.');
-     return {label,sold:unit.sold,...validatedPrice(unit.mode,unit.price,unit.area_sqft)};
+     return {label,sold:unit.sold,...validatedPrice(unit.mode,unit.price,unit.area_sqft,true)};
    });
    const available=units.filter(unit=>!unit.sold);
    const basis=(available.length?available:units).reduce((lowest,unit)=>
