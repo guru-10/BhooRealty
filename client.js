@@ -189,10 +189,14 @@ function detail(p){
  const photos=[...new Set([image,...pictures(p)].filter(Boolean))];
  const photoButton=(src,index,coverPhoto=false)=>'<button type="button" class="property-photo-trigger'+(coverPhoto?' property-cover':'')+'" data-photo-index="'+index+'" aria-label="Enlarge photo '+(index+1)+' of '+photos.length+'"><img '+(coverPhoto?'':'loading="lazy" ')+'src="'+esc(src)+'" alt="'+esc(p.title+(coverPhoto?' cover image':' photo '+(index+1)))+'"></button>';
  const viewer=photos.length?'<dialog class="property-photo-viewer" aria-label="Property photos"><div class="property-photo-toolbar"><strong>Property photos</strong><button type="button" data-close-photos aria-label="Close photos" autofocus>×</button></div><div class="property-photo-scroll" tabindex="0" role="region" aria-label="Scroll through property photos">'+photos.map((src,index)=>'<figure><img src="'+esc(src)+'" alt="'+esc(p.title+' photo '+(index+1))+'"><figcaption>'+(index+1)+' / '+photos.length+'</figcaption></figure>').join('')+'</div></dialog>':'';
+ const firstThumbnail=video?0:1;
+ const gallery=photos.length>firstThumbnail?'<div class="property-gallery">'+photos.slice(firstThumbnail)
+   .map((src,index)=>photoButton(src,index+firstThumbnail)).join('')+'</div>':'';
+ const lead=video||(photos.length?photoButton(photos[0],0,true):'');
+ const media=lead?'<div class="property-media'+(gallery?' has-gallery':'')+'"><div class="property-media-lead">'+lead+'</div>'+gallery+'</div>':'';
  show(p.title,link('Browse properties','/properties')+
- (video||(photos.length?photoButton(photos[0],0,true):''))+
+ media+
  '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
- (photos.length>(video?0:1)?'<div class="property-gallery">'+photos.slice(video?0:1).map((src,index)=>photoButton(src,index+(video?0:1))).join('')+'</div>':'')+
  '<div class="card-actions">'+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
  if(!photos.length)return;
  const dialog=content.querySelector('.property-photo-viewer');
@@ -270,7 +274,11 @@ function setupWebsiteSettings(){
 function websiteSettings(d){
  const s=home.settings;
  const locations=[...new Set([...home.locations,...d.listings].map(location=>location.city+(location.area?' · '+location.area:'')))].sort();
+ const approved=(d.featuredChoices||[]).map(p=>[p.id,p.title+' · '+p.city]);
+ const featuredFields=[1,2,3].map((slot,index)=>select('Featured property '+slot,'featured_'+slot,
+   [['','None'],...approved],s.featured[index]||'')).join('');
  const contentForm=form('settings',
+   '<fieldset class="settings-editor"><legend>Homepage properties</legend><p>Choose up to three approved properties. Leave all slots empty to show the latest three.</p>'+featuredFields+'</fieldset>'+
    field('Landing-page heading','heading',s.heading,'text','required maxlength="100"')+
    field('Landing-page introduction','intro',s.intro,'text','required maxlength="280"')+
    field('Landing-page video link','landing_video',s.landing_video,'url','placeholder="https://" maxlength="2000"')+
@@ -334,6 +342,9 @@ function dashboardLayout(title,a,nav,body){
  interior.classList.add('dashboard-page','dashboard-workspace');
  show(title,'<div class="dashboard-layout"><aside class="dashboard-sidebar">'+
    '<a class="dashboard-brand" href="/"><img src="'+esc($('.brand-logo').src)+'" alt="" width="42" height="42"><strong>BhooRealty</strong></a>'+
+   (a.role==='super_admin'?'<a class="dashboard-review-alert" href="/dashboard/properties#dashboard-pending-review" aria-label="Pending property reviews: '+home.dashboardData.pendingReviewCount+'">'+
+     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>'+
+     '<span>Review alerts</span><strong>'+home.dashboardData.pendingReviewCount+'</strong></a>':'')+
    '<nav aria-label="Dashboard">'+nav+'</nav><a class="dashboard-signout" target="_top" href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'+
    '</aside><div class="dashboard-main"><div class="dashboard-topbar">'+
    '<a class="dashboard-identity" href="/dashboard/profile"><span class="dashboard-avatar" aria-hidden="true">'+esc(a.name.trim().slice(0,1).toUpperCase())+'</span>'+
@@ -523,13 +534,13 @@ function listingForm(id,website=false){
  (cover(p)?'<img class="editor-cover" src="'+esc(cover(p))+'" alt="Current cover image">':'')+
  field('Cover image link','cover',p.cover,'url','placeholder="https://"')+
  '<label>Upload cover image<input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/avif"></label>'+
- '<p>The first gallery photo is used as the cover when no separate cover is supplied.</p>'+
+ '<p>Upload at least four distinct photos, up to 2 MB each. A separate cover counts as one photo.</p>'+
  '<label>Image links (one HTTPS URL per line)<textarea name="pictures" rows="3">'+esc(pictures(p).join('\n'))+'</textarea></label>'+
  '<label>Upload photos (up to 8 total)<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>'+
  field('Video link','video',p.video,'url')+
- (manager&&['pending','rejected'].includes(p.status)?'':select(canPublish?'Listing status':'Submission','status',
+ (a.role==='client'||manager&&['pending','rejected'].includes(p.status)?'':select(canPublish?'Listing status':'Submission','status',
    canPublish?[['draft','Draft'],['published','Published'],['completed','Sold out'],['archived','Archived'],...(p.status==='pending'?[['pending','Pending review']]:[])]:[['pending','Submit for approval'],['draft','Save as draft']],
-   p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending')),a.role==='client'?'Save listing':'Save property'));
+   p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending')),a.role==='client'?'Send for approval':'Save property'));
  const editor=content.querySelector('form');
  const units=editor.querySelector('.units-editor');
  const add=editor.querySelector('[data-add-unit]');
@@ -597,7 +608,10 @@ content.addEventListener('submit',async e=>{
      data.pictures=data.pictures.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
      if(files.length+data.pictures.length>8)throw new Error('Add up to 8 pictures in total.');
      const coverFile=f.elements.cover_file.files[0];
-     for(const file of coverFile?[coverFile,...files]:files){if(file.size>5000000)throw new Error('Each image must be under 5 MB.');}
+     for(const file of coverFile?[coverFile,...files]:files){if(file.size>2000000)throw new Error('Each image must be 2 MB or smaller.');
+     const existingImages=new Set([data.cover,...data.pictures].filter(Boolean));
+     if((!data.id||home.me.role==='client')&&existingImages.size+files.length+Number(Boolean(coverFile))<4)
+       throw new Error('Upload at least four distinct property photos.');}
      if(coverFile)data.cover=(await api('upload',coverFile)).url;
      delete data.cover_file;
      for(const file of files)data.pictures.push((await api('upload',file)).url);
@@ -605,6 +619,16 @@ content.addEventListener('submit',async e=>{
    }
    if(type==='saved-property')data.saved=data.saved==='true';
    const result=await api(type,type==='settings'?{...data,...websiteDraft}:data);
+   if(result.submittedForApproval){
+     const dialog=document.createElement('dialog');
+     dialog.className='property-dialog';
+     dialog.setAttribute('aria-labelledby','submission-confirmation');
+     dialog.innerHTML='<h2 id="submission-confirmation">Property submitted</h2><p>Thanks for submitting your property, our Bhoo Realty team will contact you.</p><form method="dialog"><button class="goldBtn">Done</button></form>';
+     dialog.addEventListener('close',()=>location.assign('/dashboard#dashboard-properties'),{once:true});
+     document.body.append(dialog);
+     dialog.showModal();
+     return;
+   }
    if(type==='review-listing'){
      const next=new URL(location.href);
      next.searchParams.set('saved','1');
