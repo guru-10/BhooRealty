@@ -100,7 +100,7 @@ async function managementDashboard(store,me,view,params){
  const id=str(params.get('id'));
  if(view==='overview'){
    const [accounts,listings,enquiries]=await Promise.all([
-     all('SELECT role,COUNT(*) AS n FROM accounts GROUP BY role'),
+     all("SELECT role,COUNT(*) AS n FROM accounts WHERE id != 'preview-catalog' GROUP BY role"),
      all('SELECT status,COUNT(*) AS n FROM listings GROUP BY status'),
      first('SELECT COUNT(*) AS n FROM enquiries')
    ]);
@@ -111,14 +111,14 @@ async function managementDashboard(store,me,view,params){
    const filter=kind==='user'||kind==='client'?'role=?':kind==='staff'?"role NOT IN ('user','client')":'1=1';
    const bindings=kind==='user'||kind==='client'?[kind]:[];
    if(q)bindings.push(q,q,q,q);
-   result.directory=await dashboardPage(store,accountColumns,'FROM accounts',' WHERE '+filter+
+   result.directory=await dashboardPage(store,accountColumns,'FROM accounts'," WHERE id != 'preview-catalog' AND ("+filter+')'+
      (q?' AND (instr(lower(name),lower(?)) OR instr(lower(email),lower(?)) OR instr(phone,?) OR instr(lower(city),lower(?)))':''),bindings,'name COLLATE NOCASE,id',params);
  }else if(view==='properties'){
    result.properties=await dashboardPage(store,'id,title,city,area,price,price_unit,area_sqft,price_onwards,units,status','FROM listings','',[],'created_at DESC,id DESC',params);
  }else if(view==='enquiries'){
    result.activity=await dashboardPage(store,'e.id,e.created_at,l.title,a.name AS buyer_name',enquiriesJoin,'',[],'e.created_at DESC,e.id DESC',params);
  }else if((view==='account'&&!owner||view==='suspend'&&owner)&&id){
-   const row=await first('SELECT '+accountColumns+' FROM accounts WHERE id=?',id);
+   const row=await first('SELECT '+accountColumns+" FROM accounts WHERE id=? AND id!='preview-catalog'",id);
    if(row)result.accounts=[row];
  }else if(view==='listing'&&!owner||view==='settings'&&owner){
    const key=view==='settings'?str(params.get('edit')):id;
