@@ -623,6 +623,20 @@ content.addEventListener('submit',async e=>{
  }catch(error){message(error.message);}
  finally{for(const button of buttons)button.disabled=false;}
 });
+const historyControls=[...document.querySelectorAll('[data-history-step]')];
+function updateHistoryControls(){
+ const navigation=window.navigation;
+ for(const button of historyControls){
+   const back=button.dataset.historyStep==='back';
+   button.disabled=navigation?(back?!navigation.canGoBack:!navigation.canGoForward):back&&history.length<2;
+ }
+}
+for(const button of historyControls){
+ button.addEventListener('click',()=>history.go(button.dataset.historyStep==='back'?-1:1));
+}
+window.navigation?.addEventListener('currententrychange',updateHistoryControls);
+window.addEventListener('pageshow',updateHistoryControls);
+updateHistoryControls();
 setExternalLinkTargets(document);
 try{
  home=JSON.parse($('#page-data').textContent);
