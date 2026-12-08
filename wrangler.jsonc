@@ -3,7 +3,21 @@
   "main": "preview-worker.mjs",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
-  "build": { "command": "node build.mjs" },
-  "d1_databases": [{ "binding": "DB", "database_name": "bhoorealty-preview", "migrations_dir": "drizzle" }],
-  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "bhoorealty-preview-media" }]
+  "build": {
+    "command": "node build.mjs"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bhoorealty-preview",
+      "migrations_dir": "drizzle",
+      "database_id": "59521a56-605b-4e5c-93fe-c9bf97c5724e"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "bhoorealty-preview-media"
+    }
+  ]
 }
