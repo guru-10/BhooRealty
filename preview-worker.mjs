@@ -33,6 +33,20 @@ async function verifyToken(token) {
     ? {uid:user.localId,email:user.email,maxAge:Math.floor(claims.exp-Date.now()/1000)} : null;
 }
 
+async function completeOwnerUpgrade(env,user) {
+  const ownerEmail=env.OWNER_SETUP_EMAIL?.trim().toLowerCase();
+  if (!ownerEmail || user.email.toLowerCase()!==ownerEmail) return;
+  const identity='firebase:'+user.uid;
+  // A verified owner email can keep its existing profile. This never replaces an existing owner.
+  await env.DB.prepare(`
+    UPDATE accounts
+    SET role='super_admin', identity=?
+    WHERE lower(email)=? AND (identity=? OR identity IS NULL)
+      AND suspended=0 AND role IN ('user','client')
+      AND NOT EXISTS (SELECT 1 FROM accounts WHERE role='super_admin')
+  `).bind(identity,ownerEmail,identity).run();
+}
+
 const authScript = `
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js';
 import {initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
@@ -100,6 +114,7 @@ export default {
         const {token}=await request.json();
         const user=await verifyToken(typeof token==='string'?token:'');
         if(!user)return new Response(null,{status:401});
+        await completeOwnerUpgrade(env,user);
         return new Response(null,{status:204,headers:{...noStore,'set-cookie':cookie(token,user.maxAge)}});
       }catch{return new Response(null,{status:401});}
     }
