@@ -527,13 +527,21 @@ function listingForm(id,website=false){
  const editor=content.querySelector('form');
  const units=editor.querySelector('.units-editor');
  const add=editor.querySelector('[data-add-unit]');
+ function updateRateFields(mode,price,area,unit=false){
+   const measure=rateUnits[mode]||'sq ft';
+   if(area.dataset.measure&&area.dataset.measure!==measure)area.value='';
+   area.dataset.measure=measure;
+   area.required=unit&&Boolean(rateUnits[mode]);
+   area.labels[0].firstChild.textContent=(unit?'Area':'Property area')+' ('+measure+(area.required?'':', optional')+')';
+   area.placeholder=mode==='ankanam'?'e.g. 20':'e.g. 1,200';
+   price.labels[0].firstChild.textContent=rateUnits[mode]?'Price per '+measure+' (₹)':
+     mode==='onwards'?'Starting amount (₹)':'Fixed price before taxes (₹)';
+ }
  const updatePrice=()=>{
-   const mode=editor.elements.price_unit.value;
-   editor.elements.price.labels[0].firstChild.textContent=mode==='sqft'?'Price per sq ft (₹)':mode==='onwards'?'Starting amount (₹)':'Fixed price before taxes (₹)';
+   updateRateFields(editor.elements.price_unit.value,editor.elements.price,editor.elements.area_sqft);
    for(const row of units.querySelectorAll('.unit-editor')){
-     const perFoot=row.querySelector('[name="unit_mode"]').value==='sqft';
-     row.querySelector('[name="unit_area"]').required=perFoot;
-     row.querySelector('[name="unit_price"]').labels[0].firstChild.textContent=perFoot?'Price per sq ft (₹)':'Price (₹)';
+     updateRateFields(row.querySelector('[name="unit_mode"]').value,row.querySelector('[name="unit_price"]'),
+       row.querySelector('[name="unit_area"]'),true);
    }
    editor.querySelector('[data-base-price]').disabled=units.childElementCount>0;
    editor.querySelector('[data-base-price]').hidden=units.childElementCount>0;
