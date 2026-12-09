@@ -63,3 +63,13 @@ function enquiryWhatsApp(contact,title,address,buyer){
  if(buyer)text.push('Buyer: '+buyer);
  return 'https://wa.me/'+contact+'?text='+encodeURIComponent(text.join('\n'));
 }
+
+function propertyVideos(property){
+ const value=property.video;
+ if(!value)return [];
+ if(!value.startsWith('['))return [value];
+ try{
+   const entries=JSON.parse(value);
+   return Array.isArray(entries)?entries.filter(link=>typeof link==='string'):[];
+ }catch{return [];}
+}
