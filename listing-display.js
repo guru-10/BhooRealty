@@ -9,8 +9,9 @@ function pictures(property){
 }
 const propertyUrl=id=>'/properties/'+encodeURIComponent(id);
 const cover=p=>p.cover||pictures(p)[0];
-const pricingModes=[['total','Fixed + taxes'],['onwards','Starting price onwards'],['sqft','Per sq ft']];
-const pricingMode=p=>p.price_unit==='sqft'?'sqft':p.price_onwards?'onwards':'total';
+const pricingModes=[['total','Fixed + taxes'],['onwards','Starting price onwards'],['sqft','Per sq ft'],['ankanam','Per Ankanam']];
+const rateUnits={sqft:'sq ft',ankanam:'Ankanam'};
+const pricingMode=p=>Object.hasOwn(rateUnits,p.price_unit)?p.price_unit:p.price_onwards?'onwards':'total';
 const unitsOf=p=>JSON.parse(p.units||'[]');
 const unitAvailability=p=>{
  const units=unitsOf(p);
@@ -21,18 +22,18 @@ const canEnquire=p=>{
  const availability=unitAvailability(p);
  return p.status==='published'&&(!availability.total||availability.available>0);
 };
-const total=p=>pricingMode(p)==='sqft'?p.price*p.area_sqft:p.price;
+const total=p=>rateUnits[pricingMode(p)]?(Number(p.area_sqft)>0?p.price*p.area_sqft:null):p.price;
 const priceLabel=p=>{
  const mode=pricingMode(p);
- return mode==='onwards'?'From '+money(p.price)+' onwards':money(p.price)+(mode==='sqft'?' / sq ft':' + taxes');
+ return mode==='onwards'?'From '+money(p.price)+' onwards':money(p.price)+(rateUnits[mode]?' / '+rateUnits[mode]:' + taxes');
 };
-const unitPrice=unit=>({price:unit.price,price_unit:unit.mode==='sqft'?'sqft':'total',price_onwards:unit.mode==='onwards',area_sqft:unit.area_sqft});
+const unitPrice=unit=>({price:unit.price,price_unit:rateUnits[unit.mode]?unit.mode:'total',price_onwards:unit.mode==='onwards',area_sqft:unit.area_sqft});
 function priceSummary(p){
  const inventory=unitAvailability(p);
  const label=inventory.total?(inventory.available?'From '+money(total(p)):'Sold out'):priceLabel(p);
+ const area=p.area_sqft?Number(p.area_sqft).toLocaleString('en-IN')+' '+(rateUnits[pricingMode(p)]||'sq ft'):'';
  const note=inventory.total?inventory.available+' of '+inventory.total+' available':
-   pricingMode(p)==='sqft'?'Estimated total '+money(total(p))+' · '+Number(p.area_sqft).toLocaleString('en-IN')+' sq ft':
-   p.area_sqft?Number(p.area_sqft).toLocaleString('en-IN')+' sq ft':'';
+   rateUnits[pricingMode(p)]&&area?'Estimated total '+money(total(p))+' · '+area:area;
  return '<strong class="listing-price">'+label+'</strong>'+(note?'<p class="price-total">'+note+'</p>':'');
 }
 
@@ -61,4 +62,14 @@ function enquiryWhatsApp(contact,title,address,buyer){
  const text=['Hello BhooRealty, I am interested in this property:',title,address];
  if(buyer)text.push('Buyer: '+buyer);
  return 'https://wa.me/'+contact+'?text='+encodeURIComponent(text.join('\n'));
+}
+
+function propertyVideos(property){
+ const value=property.video;
+ if(!value)return [];
+ if(!value.startsWith('['))return [value];
+ try{
+   const entries=JSON.parse(value);
+   return Array.isArray(entries)?entries.filter(link=>typeof link==='string'):[];
+ }catch{return [];}
 }
