@@ -173,6 +173,19 @@ async function pageData(req,env,{catalog=false,key=null,dashboard=false,account=
  return {me:profile,signedIn:!!id,email:me?undefined:email,needsOwner,settings,listings,property,dashboardData,saved,locations};
 }
 
+async function resolveMapsPin(value){
+ let address=mapsAddress(value);
+ for(let redirects=0;address&&isShortMapsLink(address)&&redirects<3;redirects++){
+   try{
+     const response=await fetch(address.href,{redirect:'manual',signal:AbortSignal.timeout(2500)});
+     const location=response.headers.get('location');
+     await response.body?.cancel();
+     if(response.status<300||response.status>=400||!location)return '';
+     address=mapsAddress(new URL(location,address).href);
+   }catch{return '';}
+ }
+ return address?mapPin(address):'';
+}
 async function api(req,env,u) {
  const path=u.pathname.slice(5);
  if(req.method==='GET'){
@@ -375,7 +388,19 @@ async function api(req,env,u) {
      assert(!value.trim()||normalized,'Use HTTPS video links.');
      return normalized;
    }).filter(Boolean))];
-   const video=videos.length>1?JSON.stringify(videos):videos[0]||'';
+   const savedMap=propertyMedia(existing||{}).map;
+   let map=savedMap;
+   if(Object.hasOwn(body,'map_link')){
+     const linkText=String(body.map_link??'').trim();
+     assert(linkText.length<=4000,'The Google Maps link is too long.');
+     if(!linkText)map=null;
+     else if(linkText!==savedMap?.link){
+       const pin=await resolveMapsPin(linkText);
+       assert(pin,'Paste the Google Maps share link for a dropped pin, or a Google Maps URL with latitude and longitude.');
+       map={link:linkText,pin};
+     }
+   }
+   const video=map?JSON.stringify({videos,map}):videos.length>1?JSON.stringify(videos):videos[0]||'';
    const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),video,status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
    if(existing){
      const saved=await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=? AND status != \'deleted\'',...values,existing.id);
