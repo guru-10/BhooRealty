@@ -196,9 +196,13 @@ function detail(p){
  const lead=video||(photos.length?photoButton(photos[0],0,true):'');
  const sidebar=(videos.length>1?'<section class="property-media-group"><h2>More videos</h2><div class="property-video-list">'+videos.slice(1).map(markup=>'<div>'+markup+'</div>').join('')+'</div></section>':'')+
    (gallery?'<section class="property-media-group"><h2>Photos</h2>'+gallery+'</section>':'');
- const media=lead?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+'</div>'+
-   (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
  const locationLabel=[p.area,p.city].filter(Boolean).join(', ');
+ const mapQuery=encodeURIComponent(locationLabel);
+ const map=locationLabel?'<section class="property-location-map"><div class="property-location-map-heading"><div><h2>Location map</h2><p>'+esc(locationLabel)+' · Area preview</p></div>'+
+   link('Open in Google Maps','https://www.google.com/maps/search/?api=1&query='+mapQuery)+'</div>'+
+   '<iframe title="'+esc('Area map for '+locationLabel)+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps?q='+esc(mapQuery)+'&amp;output=embed"></iframe></section>':'';
+ const media=lead||map?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+map+'</div>'+
+   (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
  const actions=(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+
    propertyAction('Share property','share',p)+
    (p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?
@@ -429,9 +433,11 @@ function managementDashboard(a,d,view){
    title='Properties';
    const page=d.properties;
    const editor=owner?websiteSettingsPath+'?edit=':'/dashboard/listing?id=';
+   const remove=p=>owner?'<form data-form="delete-listing" data-property-title="'+esc(p.title)+'"><input type="hidden" name="id" value="'+esc(p.id)+'">'+
+     '<button class="dashboard-row-link listing-delete" type="submit">Delete</button></form>':'';
    body=dashboardSection('properties','Property directory',link('Add property',owner?websiteSettingsPath+'?edit=new':'/dashboard/listing','goldBtn'),
      rows(page.items,p=>dashboardRow(p.title,p.area+', '+p.city+' · '+priceLabel(p),listingStatus(p),
-       link('Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')),'No properties yet.')+pagination(page)).html;
+       link('Edit',editor+encodeURIComponent(p.id),'dashboard-row-link')+remove(p)),'No properties yet.')+pagination(page)).html;
    if(owner){
      const pending=d.pendingProperties;
      const reviewRows=rows(pending.items,p=>{
@@ -439,7 +445,7 @@ function managementDashboard(a,d,view){
          '<button type="submit" name="decision" value="approve" class="goldBtn">Approve</button>'+
          '<button type="submit" name="decision" value="reject" class="plain textLink">Reject</button></form>';
        return dashboardRow(p.title,p.area+', '+p.city+' · '+priceLabel(p),'Pending review',
-         link('View submission',editor+encodeURIComponent(p.id),'dashboard-row-link')+actions);
+         link('View submission',editor+encodeURIComponent(p.id),'dashboard-row-link')+actions+remove(p));
      },'No properties are pending review.');
      body=dashboardSection('pending-review','Pending review','',
        reviewRows+pagination(pending,'review_page','#dashboard-pending-review')).html+body;
@@ -680,6 +686,7 @@ content.addEventListener('submit',async e=>{
  if(!e.target.matches('form[data-form]'))return;
  e.preventDefault();
  const f=e.target,type=f.dataset.form;
+ if(type==='delete-listing'&&!window.confirm('Delete “'+f.dataset.propertyTitle+'”? It will be removed from the website and property dashboard.'))return;
  const data=Object.fromEntries(new FormData(f,e.submitter));
  for(const input of f.querySelectorAll('input[type=checkbox]')) data[input.name]=input.checked;
  const buttons=f.querySelectorAll('button[type=submit]');
@@ -730,6 +737,12 @@ content.addEventListener('submit',async e=>{
      dialog.addEventListener('close',()=>location.assign('/dashboard#dashboard-properties'),{once:true});
      document.body.append(dialog);
      dialog.showModal();
+     return;
+   }
+   if(type==='delete-listing'){
+     const next=new URL(location.href);
+     next.searchParams.set('saved','1');
+     location.assign(next);
      return;
    }
    if(type==='review-listing'){
