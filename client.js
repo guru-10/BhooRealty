@@ -198,10 +198,27 @@ function detail(p){
    (gallery?'<section class="property-media-group"><h2>Photos</h2>'+gallery+'</section>':'');
  const media=lead?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+'</div>'+
    (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
- show(p.title,link('Browse properties','/properties')+
- media+
- '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
- '<div class="card-actions">'+(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+propertyAction('Share property','share',p)+(p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?(completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'')+'</div>'+viewer);
+ const locationLabel=[p.area,p.city].filter(Boolean).join(', ');
+ const actions=(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+
+   propertyAction('Share property','share',p)+
+   (p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?
+     (completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'');
+ const description=p.description?.trim();
+ interior.classList.add('property-detail-page');
+ show(p.title,
+   '<header class="property-detail-intro"><div class="property-detail-identity">'+
+   (p.type?'<span class="property-detail-type">'+esc(p.type)+'</span>':'')+
+   '<div class="property-detail-title"></div>'+
+   (locationLabel?'<p class="property-detail-location">'+esc(locationLabel)+'</p>':'')+
+   '</div><div class="property-detail-offer"><div class="property-price">'+priceSummary(p)+'</div>'+
+   '<div class="card-actions">'+actions+'</div></div></header>'+
+   media+
+   (description?'<section class="property-detail-about"><h2>About this property</h2><p class="property-description">'+esc(description)+'</p></section>':'')+
+   propertyInventory(p)+viewer);
+ const titleNode=$('#workspace-title');
+ const pageHeading=titleNode.parentElement;
+ content.querySelector('.property-detail-title').append(titleNode);
+ pageHeading.insertAdjacentHTML('beforeend',link('All properties','/properties','property-detail-back'));
  if(!photos.length)return;
  const dialog=content.querySelector('.property-photo-viewer');
  const scroll=dialog.querySelector('.property-photo-scroll');
