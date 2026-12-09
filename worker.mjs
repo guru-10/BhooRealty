@@ -366,7 +366,17 @@ async function api(req,env,u) {
        ['image/jpeg','image/png','image/webp','image/avif'].includes(object.httpMetadata?.contentType)),
        'Upload each photo through BhooRealty and keep it at 2 MB or smaller.');
    }
-   const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),url(str(body.video,2000)),status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
+   // The video column accepts the original single URL or a JSON array of ordered URLs.
+   const submittedVideos=body.videos??(Object.hasOwn(body,'video')?[body.video]:propertyVideos(existing||{}));
+   assert(Array.isArray(submittedVideos)&&submittedVideos.length<=8,'Add up to eight video links.');
+   const videos=[...new Set(submittedVideos.map(value=>{
+     assert(typeof value==='string'&&value.length<=2000,'Enter a valid video link.');
+     const normalized=url(value.trim());
+     assert(!value.trim()||normalized,'Use HTTPS video links.');
+     return normalized;
+   }).filter(Boolean))];
+   const video=videos.length>1?JSON.stringify(videos):videos[0]||'';
+   const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),video,status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
    if(existing)await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=?',...values,existing.id);
    else await run('INSERT INTO listings(id,owner,title,city,area,type,price,description,pictures,video,status,cover,price_unit,area_sqft,price_onwards,units) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',crypto.randomUUID(),target.id,...values);
    if(clientSubmission){
