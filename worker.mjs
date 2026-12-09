@@ -109,7 +109,7 @@ async function managementDashboard(store,me,view,params){
  if(view==='overview'){
    const [accounts,listings,enquiries]=await Promise.all([
      all("SELECT role,COUNT(*) AS n FROM accounts WHERE id != 'preview-catalog' GROUP BY role"),
-     all('SELECT status,COUNT(*) AS n FROM listings GROUP BY status'),
+     all('SELECT status,COUNT(*) AS n FROM listings WHERE status != \'deleted\' GROUP BY status'),
      first('SELECT COUNT(*) AS n FROM enquiries')
    ]);
    result.summary={accounts:Object.fromEntries(accounts.map(x=>[x.role,x.n])),listings:Object.fromEntries(listings.map(x=>[x.status,x.n])),enquiries:enquiries.n};
@@ -127,10 +127,10 @@ async function managementDashboard(store,me,view,params){
    if(owner){
      const reviewParams=new URLSearchParams({page:params.get('review_page')||'1'});
      [result.properties,result.pendingProperties]=await Promise.all([
-       dashboardPage(store,columns,'FROM listings'," WHERE status!='pending'",[],order,params),
+       dashboardPage(store,columns,'FROM listings'," WHERE status NOT IN ('pending','deleted')",[],order,params),
        dashboardPage(store,columns,'FROM listings'," WHERE status='pending'",[],order,reviewParams)
      ]);
-   }else result.properties=await dashboardPage(store,columns,'FROM listings','',[],order,params);
+   }else result.properties=await dashboardPage(store,columns,'FROM listings'," WHERE status!='deleted'",[],order,params);
  }else if(view==='enquiries'){
    result.activity=await dashboardPage(store,'e.id,e.created_at,l.title,a.name AS buyer_name',enquiriesJoin,'',[],'e.created_at DESC,e.id DESC',params);
  }else if((view==='account'&&!owner||view==='suspend'&&owner)&&id){
@@ -138,7 +138,7 @@ async function managementDashboard(store,me,view,params){
    if(row)result.accounts=[row];
  }else if(view==='listing'&&!owner||view==='settings'&&owner){
    const key=view==='settings'?str(params.get('edit')):id;
-   const listing=key&&key!=='new'?await first('SELECT l.*, a.role AS owner_role FROM listings l JOIN accounts a ON a.id=l.owner WHERE l.id=?',key):null;
+   const listing=key&&key!=='new'?await first('SELECT l.*, a.role AS owner_role FROM listings l JOIN accounts a ON a.id=l.owner WHERE l.id=? AND l.status != \'deleted\'',key):null;
    if(listing)result.listings=[listing];
  }
  return result;
@@ -149,7 +149,7 @@ async function readDashboard(store,me,view="overview",params=new URLSearchParams
  const {all}=store;
  const employee=me.role==='employee';
  const [listings,accounts,enquiries,saved]=await Promise.all([
-   employee ? all('SELECT l.* FROM listings l JOIN accounts a ON l.owner=a.id WHERE a.assigned_to=? OR l.owner=?',me.id,me.id) : all('SELECT * FROM listings WHERE owner=?',me.id),
+   employee ? all('SELECT l.* FROM listings l JOIN accounts a ON l.owner=a.id WHERE (a.assigned_to=? OR l.owner=?) AND l.status != \'deleted\'',me.id,me.id) : all('SELECT * FROM listings WHERE owner=? AND status != \'deleted\'',me.id),
    employee ? all("SELECT id,name,email,phone,phone_region,role,suspended FROM accounts WHERE assigned_to=?",me.id) : [],
    all(`SELECT e.*, l.title, a.name AS buyer_name FROM enquiries e JOIN listings l ON e.property=l.id JOIN accounts a ON a.id=e.buyer WHERE e.buyer=? ORDER BY e.created_at DESC`,me.id),
    canOptIn(me.role)?all("SELECT l.id,l.title,l.city,l.area,l.type,l.price,l.price_unit,l.area_sqft,l.price_onwards,l.units,l.status FROM saved_properties s JOIN listings l ON l.id=s.property_id WHERE s.account_id=? AND l.status IN ('published','completed') ORDER BY s.saved_at DESC",me.id):[]
@@ -311,7 +311,7 @@ async function api(req,env,u) {
    await run('INSERT OR IGNORE INTO website_locations(city,area) VALUES(?,?)',existing?.city||city,area);
  } else if(path==='save-listing'||path==='website-listing'){
    assert(path==='website-listing'?owner:!owner&&(manager||employee||me.role==='client'),'Listing access required.',403);
-   const existing=body.id? await first('SELECT * FROM listings WHERE id=?',str(body.id)):null;
+   const existing=body.id? await first('SELECT * FROM listings WHERE id=? AND status != \'deleted\'',str(body.id)):null;
    if(body.id) assert(existing,'Property unavailable.',404);
    const ownerEmail=str(body.owner_email).toLowerCase();
    const target=!existing&&manager&&ownerEmail?
@@ -377,7 +377,10 @@ async function api(req,env,u) {
    }).filter(Boolean))];
    const video=videos.length>1?JSON.stringify(videos):videos[0]||'';
    const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),video,status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
-   if(existing)await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=?',...values,existing.id);
+   if(existing){
+     const saved=await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=? AND status != \'deleted\'',...values,existing.id);
+     assert(saved.meta.changes,'Property unavailable.',404);
+   }
    else await run('INSERT INTO listings(id,owner,title,city,area,type,price,description,pictures,video,status,cover,price_unit,area_sqft,price_onwards,units) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',crypto.randomUUID(),target.id,...values);
    if(clientSubmission){
      if(env.RESEND_API_KEY&&env.LISTING_EMAIL_FROM&&env.OWNER_SETUP_EMAIL){
@@ -394,6 +397,11 @@ async function api(req,env,u) {
      }
      return json({ok:true,submittedForApproval:true});
    }
+ } else if(path==='delete-listing'){
+   assert(owner,'Super Admin access required.',403);
+   // Keep the original row so historical enquiries remain available.
+   const removed=await run("UPDATE listings SET status='deleted' WHERE id=? AND status!='deleted'",str(body.id));
+   assert(removed.meta.changes,'Property unavailable.',404);
  } else if(path==='review-listing'){
    assert(owner,'Super Admin access required.',403);
    assert(['approve','reject'].includes(body.decision),'Choose Approve or Reject.');
