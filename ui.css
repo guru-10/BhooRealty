@@ -517,3 +517,12 @@ html[data-theme="dark"] .property-detail-page {
   .property-detail-intro { grid-template-columns: minmax(0,1fr); }
   .property-detail-offer { border-inline-start: 0; border-top: 1px solid var(--detail-line); padding: 1rem 0 0; }
 }
+
+.property-location-map { margin-top: 1rem; overflow: hidden; border: 1px solid var(--detail-line); border-radius: .85rem; }
+.property-location-map:first-child { margin-top: 0; }
+.property-location-map-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .8rem 1rem; }
+.property-location-map-heading h2 { margin: 0; font-size: 1.1rem; }
+.property-location-map-heading p { margin: .2rem 0 0; color: var(--muted); }
+.property-location-map iframe { display: block; width: 100%; height: clamp(230px,34vw,360px); border: 0; background: var(--detail-sage); }
+.dashboard-page .listing-delete { color: #a2342e; }
+html[data-theme="dark"] .dashboard-page .listing-delete { color: #ffaaa1; }
