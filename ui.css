@@ -426,3 +426,15 @@ html[data-theme="dark"] .dashboard-page {
   .property-media.has-gallery { grid-template-columns: minmax(0,1fr); }
   .property-media .property-gallery { grid-template-columns: repeat(auto-fit,minmax(min(100%,105px),1fr)); }
 }
+
+.property-media-sidebar { display: grid; min-width: 0; gap: 1rem; }
+.property-media-group { padding: .85rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--paper); }
+.property-media-group h2 { margin: 0 0 .65rem; font-size: 1rem; }
+.property-video-list { display: grid; gap: .8rem; }
+.property-video-list > div { min-width: 0; }
+.property-video-list .property-video { margin-top: 0; }
+.listing-photo-status { margin: 0; color: var(--dash-muted,var(--muted)); font-weight: 650; }
+.listing-photo-queue { list-style: none; margin: 0; padding: 0; }
+.listing-photo-queue li, .listing-video-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; }
+.listing-photo-queue li { padding: .35rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.listing-video-row label { flex: 1 1 15rem; }
