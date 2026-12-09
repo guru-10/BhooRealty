@@ -64,12 +64,34 @@ function enquiryWhatsApp(contact,title,address,buyer){
  return 'https://wa.me/'+contact+'?text='+encodeURIComponent(text.join('\n'));
 }
 
-function propertyVideos(property){
+function propertyMedia(property){
  const value=property.video;
- if(!value)return [];
- if(!value.startsWith('['))return [value];
+ if(!value)return {videos:[],map:null};
+ if(!value.startsWith('[')&&!value.startsWith('{'))return {videos:[value],map:null};
  try{
-   const entries=JSON.parse(value);
-   return Array.isArray(entries)?entries.filter(link=>typeof link==='string'):[];
- }catch{return [];}
+   const data=JSON.parse(value);
+   const videos=Array.isArray(data)?data:data?.videos;
+   return {videos:Array.isArray(videos)?videos.filter(link=>typeof link==='string'):[],map:data?.map??null};
+ }catch{return {videos:[],map:null};}
+}
+const propertyVideos=property=>propertyMedia(property).videos;
+
+function mapsAddress(value){
+ const address=URL.parse(value);
+ if(!address||address.protocol!=='https:'||address.port||address.username||address.password)return null;
+ return address;
+}
+function isShortMapsLink(address){
+ return address.hostname==='maps.app.goo.gl'||
+   (address.hostname==='goo.gl'&&address.pathname.startsWith('/maps/'));
+}
+function mapPin(address){
+ if(!['google.com','www.google.com','maps.google.com','google.co.in','www.google.co.in','maps.google.co.in'].includes(address.hostname))return '';
+ if(!address.hostname.startsWith('maps.')&&!/^\/maps(?:\/|$)/.test(address.pathname))return '';
+ const data=address.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+ const coordinates=(address.searchParams.get('query')||address.searchParams.get('q')||'').trim()
+   .match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/)||data;
+ if(!coordinates)return '';
+ const lat=Number(coordinates[1]),lng=Number(coordinates[2]);
+ return Math.abs(lat)<=90&&Math.abs(lng)<=180?lat+','+lng:'';
 }
