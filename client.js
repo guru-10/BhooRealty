@@ -160,7 +160,7 @@ function propertyInventory(p){
      '</td><td><span class="dashboard-status '+(unit.sold?'is-pending':'is-live')+'">'+(unit.sold?'Sold out':'Available')+'</span></td></tr>').join('')+
    '</tbody></table></div></section>';
 }
-function propertyVideo(p){
+function propertyVideo(p,compact=false){
  if(!p.video||!URL.canParse(p.video))return '';
  const url=new URL(p.video);
  if(url.protocol!=='https:'&&url.protocol!=='http:')return '';
@@ -176,15 +176,16 @@ function propertyVideo(p){
    if(/^\d+$/.test(id??''))embed='https://player.vimeo.com/video/'+id;
  }
  const title=esc(p.title+' property video');
- const player=embed?'<iframe src="'+esc(embed)+'" title="'+title+'" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>':
-   /\.(mp4|webm|ogv)$/i.test(url.pathname)?'<video src="'+esc(url.href)+'" aria-label="'+title+'" controls playsinline preload="metadata"></video>':
+ const player=embed?'<iframe '+(compact?'loading="lazy" ':'')+'src="'+esc(embed)+'" title="'+title+'" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>':
+   /\.(mp4|webm|ogv)$/i.test(url.pathname)?'<video src="'+esc(url.href)+'" aria-label="'+title+'" controls playsinline preload="'+(compact?'none':'metadata')+'"></video>':
    link('Watch property video',url.href,'goldBtn');
  return '<div class="property-video">'+player+'</div>'+
    (player.startsWith('<a ')?'':link('Open video in a new tab',url.href));
 }
 function detail(p){
  if(!p)throw new Error('Property unavailable.');
- const video=propertyVideo(p);
+ const videos=propertyVideos(p).map((video,index)=>propertyVideo({...p,video,title:p.title+(index?' · Video '+(index+1):'')},index>0)).filter(Boolean);
+ const video=videos[0];
  const image=cover(p);
  const photos=[...new Set([image,...pictures(p)].filter(Boolean))];
  const photoButton=(src,index,coverPhoto=false)=>'<button type="button" class="property-photo-trigger'+(coverPhoto?' property-cover':'')+'" data-photo-index="'+index+'" aria-label="Enlarge photo '+(index+1)+' of '+photos.length+'"><img '+(coverPhoto?'':'loading="lazy" ')+'src="'+esc(src)+'" alt="'+esc(p.title+(coverPhoto?' cover image':' photo '+(index+1)))+'"></button>';
@@ -193,7 +194,10 @@ function detail(p){
  const gallery=photos.length>firstThumbnail?'<div class="property-gallery">'+photos.slice(firstThumbnail)
    .map((src,index)=>photoButton(src,index+firstThumbnail)).join('')+'</div>':'';
  const lead=video||(photos.length?photoButton(photos[0],0,true):'');
- const media=lead?'<div class="property-media'+(gallery?' has-gallery':'')+'"><div class="property-media-lead">'+lead+'</div>'+gallery+'</div>':'';
+ const sidebar=(videos.length>1?'<section class="property-media-group"><h2>More videos</h2><div class="property-video-list">'+videos.slice(1).map(markup=>'<div>'+markup+'</div>').join('')+'</div></section>':'')+
+   (gallery?'<section class="property-media-group"><h2>Photos</h2>'+gallery+'</section>':'');
+ const media=lead?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+'</div>'+
+   (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
  show(p.title,link('Browse properties','/properties')+
  media+
  '<p>'+esc(p.type+' · '+p.area+', '+p.city)+'</p><div class="property-price">'+priceSummary(p)+'</div><p class="property-description">'+esc(p.description)+'</p>'+propertyInventory(p)+
@@ -510,6 +514,70 @@ function inventoryFields(unit={}){
    select('Availability','unit_status',[['available','Available'],['sold','Sold out']],unit.sold?'sold':'available')+
    '<button type="button" class="plain textLink" data-remove-unit>Remove unit</button></fieldset>';
 }
+const listingPhotos=new WeakMap();
+function setupListingPhotos(editor){
+ const picker=editor.elements.files, coverPicker=editor.elements.cover_file;
+ const list=editor.querySelector('[data-photo-queue]');
+ const status=editor.querySelector('[data-photo-status]');
+ const files=[], uploaded=new Map();
+ let busy=false;
+ function render(message=''){
+   const selected=files.length+Number(Boolean(coverPicker.files[0]));
+   const alreadyUploaded=[...files,coverPicker.files[0]].filter(file=>uploaded.has(file)).length;
+   status.textContent=selected+' selected · '+alreadyUploaded+' of '+selected+' uploaded'+(message?' · '+message:'');
+   picker.disabled=coverPicker.disabled=busy;
+   list.innerHTML=files.map((file,index)=>'<li><span>'+esc(file.name)+'</span><button type="button" class="plain textLink" data-remove-photo="'+index+'"'+
+     (busy?' disabled':'')+' aria-label="'+esc('Remove '+file.name)+'">Remove</button></li>').join('');
+ }
+ picker.addEventListener('change',()=>{
+   let skipped=false;
+   for(const file of picker.files){
+     if(files.some(saved=>saved.name===file.name&&saved.size===file.size&&saved.lastModified===file.lastModified))continue;
+     if(!file.size||file.size>2000000||files.length>=8){skipped=true;continue;}
+     files.push(file);
+   }
+   picker.value='';
+   render(skipped?'Choose up to eight photos, each 2 MB or smaller.':'');
+ });
+ coverPicker.addEventListener('change',()=>render());
+ list.addEventListener('click',event=>{
+   const button=event.target.closest('[data-remove-photo]');
+   if(!button||busy)return;
+   files.splice(Number(button.dataset.removePhoto),1);
+   render();
+   picker.focus();
+ });
+ listingPhotos.set(editor,{files,uploaded,render,setBusy(value){busy=value;render();}});
+ render();
+}
+function listingVideoField(value=''){
+ return '<div class="listing-video-row">'+field('Video link','video_url',value,'url','maxlength="2000" placeholder="https://"')+
+   '<button type="button" class="plain textLink" data-remove-video>Remove video</button></div>';
+}
+function setupListingVideos(editor){
+ const rows=editor.querySelector('[data-listing-videos]');
+ const add=editor.querySelector('[data-add-video]');
+ function sync(){
+   [...rows.children].forEach((row,index)=>{
+     row.querySelector('label').firstChild.textContent=index?'Video link '+(index+1):'Main video link';
+     row.querySelector('button').hidden=rows.children.length===1;
+   });
+   add.disabled=rows.children.length>=8;
+ }
+ add.onclick=()=>{
+   rows.insertAdjacentHTML('beforeend',listingVideoField());
+   sync();
+   rows.lastElementChild.querySelector('input').focus();
+ };
+ rows.onclick=event=>{
+   const remove=event.target.closest('[data-remove-video]');
+   if(!remove)return;
+   remove.closest('.listing-video-row').remove();
+   sync();
+   add.focus();
+ };
+ sync();
+}
 function listingForm(id,website=false){
  const a=home.me,p=dashboardData.listings.find(x=>x.id===id)||{};
  if(id&&!p.id)throw new Error('Property unavailable.');
@@ -537,11 +605,16 @@ function listingForm(id,website=false){
  '<p>Upload at least four distinct photos, up to 2 MB each. A separate cover counts as one photo.</p>'+
  '<label>Image links (one HTTPS URL per line)<textarea name="pictures" rows="3">'+esc(pictures(p).join('\n'))+'</textarea></label>'+
  '<label>Upload photos (up to 8 total)<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>'+
- field('Video link','video',p.video,'url')+
+ '<p role="status" data-photo-status class="listing-photo-status"></p><ul data-photo-queue class="listing-photo-queue"></ul>'+
+ '<fieldset class="settings-editor"><legend>Property videos</legend><p>The first link is the main video. Add up to eight links.</p>'+
+ '<div data-listing-videos>'+(propertyVideos(p).length?propertyVideos(p):['']).map(listingVideoField).join('')+'</div>'+
+ '<button type="button" class="plain textLink" data-add-video>+ Add video link</button></fieldset>'+
  (a.role==='client'||manager&&['pending','rejected'].includes(p.status)?'':select(canPublish?'Listing status':'Submission','status',
    canPublish?[['draft','Draft'],['published','Published'],['completed','Sold out'],['archived','Archived'],...(p.status==='pending'?[['pending','Pending review']]:[])]:[['pending','Submit for approval'],['draft','Save as draft']],
    p.status==='pending'?'pending':canPublish?p.status||'draft':p.status==='draft'?'draft':'pending')),a.role==='client'?'Send for approval':'Save property'));
  const editor=content.querySelector('form');
+ setupListingPhotos(editor);
+ setupListingVideos(editor);
  const units=editor.querySelector('.units-editor');
  const add=editor.querySelector('[data-add-unit]');
  function updateRateFields(mode,price,area,unit=false){
@@ -604,17 +677,30 @@ content.addEventListener('submit',async e=>{
        sold:row.querySelector('[name="unit_status"]').value==='sold'
      }));
      for(const name of ['unit_label','unit_mode','unit_price','unit_area','unit_status'])delete data[name];
-     const files=[...f.elements.files.files];
-     data.pictures=data.pictures.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-     if(files.length+data.pictures.length>8)throw new Error('Add up to 8 pictures in total.');
+     const queue=listingPhotos.get(f);
+     const files=[...queue.files];
+     data.pictures=data.pictures.split(/\r?\n/).map(url=>url.trim()).filter(Boolean);
+     if(files.length+data.pictures.length>8)throw new Error('Add up to eight gallery photos in total.');
      const coverFile=f.elements.cover_file.files[0];
-     for(const file of coverFile?[coverFile,...files]:files){if(file.size>2000000)throw new Error('Each image must be 2 MB or smaller.');
-     const existingImages=new Set([data.cover,...data.pictures].filter(Boolean));
+     if(coverFile&&(!coverFile.size||coverFile.size>2000000))throw new Error('The cover image must be 2 MB or smaller.');
+     const existingImages=new Set([coverFile?'':data.cover,...data.pictures].filter(Boolean));
      if((!data.id||home.me.role==='client')&&existingImages.size+files.length+Number(Boolean(coverFile))<4)
-       throw new Error('Upload at least four distinct property photos.');}
-     if(coverFile)data.cover=(await api('upload',coverFile)).url;
+       throw new Error('Upload at least four distinct property photos.');
+     data.videos=[...f.querySelectorAll('[name="video_url"]')].map(input=>input.value.trim()).filter(Boolean);
+     delete data.video_url;
+     queue.setBusy(true);
+     async function uploadPhoto(file){
+       if(!queue.uploaded.has(file)){
+         queue.render('Uploading photos…');
+         queue.uploaded.set(file,(await api('upload',file)).url);
+         queue.render('Uploading photos…');
+       }
+       return queue.uploaded.get(file);
+     }
+     if(coverFile)data.cover=await uploadPhoto(coverFile);
      delete data.cover_file;
-     for(const file of files)data.pictures.push((await api('upload',file)).url);
+     for(const file of files)data.pictures.push(await uploadPhoto(file));
+     queue.render('Saving property…');
      delete data.files;
    }
    if(type==='saved-property')data.saved=data.saved==='true';
@@ -659,7 +745,10 @@ content.addEventListener('submit',async e=>{
    }
    location.assign(type==='register'?'/dashboard':'/dashboard?saved=1');
  }catch(error){message(error.message);}
- finally{for(const button of buttons)button.disabled=false;}
+ finally{
+   listingPhotos.get(f)?.setBusy(false);
+   for(const button of buttons)button.disabled=false;
+ }
 });
 const historyControls=[...document.querySelectorAll('[data-history-step]')];
 function updateHistoryControls(){
