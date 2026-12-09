@@ -197,10 +197,11 @@ function detail(p){
  const sidebar=(videos.length>1?'<section class="property-media-group"><h2>More videos</h2><div class="property-video-list">'+videos.slice(1).map(markup=>'<div>'+markup+'</div>').join('')+'</div></section>':'')+
    (gallery?'<section class="property-media-group"><h2>Photos</h2>'+gallery+'</section>':'');
  const locationLabel=[p.area,p.city].filter(Boolean).join(', ');
- const mapQuery=encodeURIComponent(locationLabel);
- const map=locationLabel?'<section class="property-location-map"><div class="property-location-map-heading"><div><h2>Location map</h2><p>'+esc(locationLabel)+' · Area preview</p></div>'+
+ const pin=propertyMedia(p).map?.pin;
+ const mapQuery=encodeURIComponent(pin||locationLabel);
+ const map=mapQuery?'<section class="property-location-map"><div class="property-location-map-heading"><div><h2>Location map</h2><p>'+esc(locationLabel)+(pin?'':' · Area preview')+'</p></div>'+
    link('Open in Google Maps','https://www.google.com/maps/search/?api=1&query='+mapQuery)+'</div>'+
-   '<iframe title="'+esc('Area map for '+locationLabel)+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps?q='+esc(mapQuery)+'&amp;output=embed"></iframe></section>':'';
+   '<iframe title="'+esc((pin?'Property pin':'Area map')+' for '+(locationLabel||p.title))+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps?q='+esc(mapQuery)+'&amp;output=embed"></iframe></section>':'';
  const media=lead||map?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+map+'</div>'+
    (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
  const actions=(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+
@@ -613,6 +614,8 @@ function listingForm(id,website=false){
  (!p.id&&manager?field('Client email (optional)','owner_email','','email','placeholder="Leave blank for my account"'):!p.id&&accounts.length?select('Listed for','owner',[[a.id,'My account'],...accounts]):'')+
  field('Property title','title',p.title,'text','required maxlength="140"')+
  field('City','city',p.city??'Tirupati','text','required')+field('Area','area',p.area,'text','required')+
+ field('Google Maps pin link','map_link',propertyMedia(p).map?.link,'url','maxlength="4000" placeholder="https://maps.app.goo.gl/…" aria-describedby="property-map-help"')+
+ '<p id="property-map-help">Drop a pin on the property in Google Maps, then choose Share and paste the copied link.</p>'+
  select('Property type','type',types,p.type)+
  '<fieldset class="settings-editor" data-base-price><legend>Property pricing</legend>'+
  select('Pricing mode','price_unit',pricingModes,pricingMode(p))+
