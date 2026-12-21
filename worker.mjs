@@ -189,13 +189,19 @@ async function resolveMapsPin(value){
 async function api(req,env,u) {
  const path=u.pathname.slice(5);
  if(req.method==='GET'){
-   if(path==='home')return json(await pageData(req,env,{catalog:true,account:true}));
+   if(path==='home'){
+     const data=await pageData(req,env,{catalog:true,account:true});
+     assert(data.signedIn,'Sign in first.',401);
+     return json(data);
+   }
    const store=database(env);
    if(path==='session'){
      const {id,me}=await session(req,env,store);
      return json({signedIn:!!id,accountId:me?.id??null,profileComplete:profileComplete(me),suspended:!!me?.suspended});
    }
    if(path==='listing'){
+     const {id}=await session(req,env,store);
+     assert(id,'Sign in first.',401);
      const listing=await readListing(store,u.searchParams.get('id'));
      assert(listing,'Property unavailable.',404);
      return json(listing);
@@ -482,6 +488,7 @@ export default {async fetch(req,env){
    const [,section,encodedKey]=u.pathname.split('/');
    const key=section==='properties'&&encodedKey?decodeURIComponent(encodedKey):null;
    const data=await pageData(req,env,{catalog,key,dashboard:section==='dashboard',account:section==='account',view:encodedKey||'overview',params:u.searchParams});
+   if(section==='properties'&&!data.signedIn)return Response.redirect(u.origin+'/account',302);
    if(section==='account'&&data.me)return Response.redirect(u.origin+'/dashboard',302);
    if(section==='dashboard'&&!data.me)return Response.redirect(u.origin+'/account',302);
    if(!data.me?.id)delete data.me;
@@ -533,6 +540,13 @@ export default {async fetch(req,env){
      '<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a></nav>';
    html=html.replaceAll('<!-- home-icon -->',()=>pageNavigation);
    if(u.pathname==='/properties')html=html.replace('<main id="landing">','<main id="landing"><div class="wrap catalog-navigation">'+pageNavigation+'</div>');
+   if(u.pathname==='/'&&!data.signedIn){
+     // Keep scrolling, section navigation and policy links available to guests.
+     html=html.replace(/(<a\b[^>]*\bhref=")([^"]*)(")/gi,(markup,start,href,end)=>
+       href==='/'||href.startsWith('#')||href.startsWith('/#')||
+       ['/account','/terms-and-conditions','/privacy-policy','/legal-policy'].includes(href)
+         ?markup:start+'/account'+end);
+   }
    const payload=JSON.stringify(data).replaceAll('<','\\u003c');
    html=html.replace('<a href="/account" class="navcta" id="account">Login / Register</a>',
       '<a href="'+accountHref+'" class="navcta" id="account">'+accountLabel+'</a>')
