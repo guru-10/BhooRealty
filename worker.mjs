@@ -488,7 +488,7 @@ export default {async fetch(req,env){
    const [,section,encodedKey]=u.pathname.split('/');
    const key=section==='properties'&&encodedKey?decodeURIComponent(encodedKey):null;
    const data=await pageData(req,env,{catalog,key,dashboard:section==='dashboard',account:section==='account',view:encodedKey||'overview',params:u.searchParams});
-   if(section==='properties'&&!data.signedIn)return Response.redirect(u.origin+'/account',302);
+   if(section==='properties'&&!data.signedIn)return Response.redirect(u.origin+'/?signin_required=1',302);
    if(section==='account'&&data.me)return Response.redirect(u.origin+'/dashboard',302);
    if(section==='dashboard'&&!data.me)return Response.redirect(u.origin+'/account',302);
    if(!data.me?.id)delete data.me;
@@ -545,7 +545,7 @@ export default {async fetch(req,env){
      html=html.replace(/(<a\b[^>]*\bhref=")([^"]*)(")/gi,(markup,start,href,end)=>
        href==='/'||href.startsWith('#')||href.startsWith('/#')||
        ['/account','/terms-and-conditions','/privacy-policy','/legal-policy'].includes(href)
-         ?markup:start+'/account'+end);
+         ?markup:start.replace(/^<a\b/i,'<a data-signin-required')+'/account'+end);
    }
    const payload=JSON.stringify(data).replaceAll('<','\\u003c');
    html=html.replace('<a href="/account" class="navcta" id="account">Login / Register</a>',
