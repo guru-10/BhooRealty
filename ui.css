@@ -642,3 +642,31 @@ html[data-theme="dark"] .property-detail-page {
   line-height: 1.15;
 }
 .home-page .theme-categories a span { line-height: 1; }
+
+/* Match the header wordmark to the landing hero. */
+body > header .nav .brand { color: #15151c; }
+body > header .nav .brand-gold { color: #f3cf00; }
+html[data-theme="dark"] body > header .nav .brand { color: #f7edff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes bhoo-slide-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bhoo-art-in {
+    from { opacity: 0; transform: translateX(22px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .home-page .heroBg { animation: bhoo-art-in 640ms ease-out both; }
+  .home-page .heroContent > * { animation: bhoo-slide-in 520ms ease-out both; }
+  .home-page .heroContent > h1 { animation-delay: 70ms; }
+  .home-page .heroContent > p { animation-delay: 130ms; }
+  .home-page .heroContent > .heroActions { animation-delay: 190ms; }
+  .home-page .heroContent > .theme-categories { animation-delay: 250ms; }
+  .theme-statistics, .property-detail-intro { animation: bhoo-slide-in 480ms ease-out both; }
+  #signin-required-dialog[open] { animation: bhoo-slide-in 220ms ease-out both; }
+  :is(.theme-categories a,.property,.heroActions a) { transition: transform 180ms ease,box-shadow 180ms ease; }
+  @media (hover: hover) {
+    :is(.theme-categories a,.property,.heroActions a):hover { transform: translateY(-3px); box-shadow: 0 8px 20px #39255226; }
+  }
+}
