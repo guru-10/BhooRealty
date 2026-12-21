@@ -571,3 +571,51 @@ html[data-theme="dark"] .dashboard-page{--dash-title:#f8ecff;--dash-label:#dcc9e
  .home-page .heroBg{position:relative;order:2;width:100%;aspect-ratio:920/620}
  .home-page .heroContent{width:100%;padding:1.5rem 0}
 }
+
+/* Shared branding and surfaces */
+body > header, body.inner-page > header, body.home-page > header {
+  position: relative;
+  inset: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+body > header .themeToggle { color: var(--ink); border-color: var(--line); }
+body > header .nav .brand, .footerGrid .brand {
+  font: 900 clamp(1.3rem,3vw,2.9rem)/1 Arial,sans-serif;
+  letter-spacing: -.07em;
+  white-space: nowrap;
+}
+body > header .brand-gold, footer .brand-gold { color: #d4a900; }
+.home-page .hero h1 { font-family: Arial,sans-serif; font-weight: 950; letter-spacing: -.075em; }
+.home-page .hero h1 em { color: #f3cf00; }
+.theme-statistics svg { width: clamp(1.3rem,3vw,2.35rem); height: auto; flex: none; color: #ffdf00; }
+body > footer { background: #211c38; color: #f7ecff; }
+.footerGrid a,.footerGrid p { color: #eadcf5; }
+.footerGrid h4 { color: #ffdf00; }
+.about,.section { background-color: var(--cream); }
+.cta { background: #211c38; color: #fff5ff; }
+.interior .kicker,.propertyInfo .price,.listing-price { color: #71409a; }
+html[data-theme="dark"] :is(.interior .kicker,.propertyInfo .price,.listing-price) { color: #dfb7ff; }
+.property-detail-page {
+  --detail-surface: #fffaff;
+  --detail-sage: #f1e4fb;
+  --detail-green: #71409a;
+  --detail-line: #e5d6ef;
+  --detail-shadow: 0 12px 35px #38214e12;
+  background: radial-gradient(ellipse at top right,#eee0fa,transparent 58%),var(--cream);
+}
+html[data-theme="dark"] .property-detail-page {
+  --detail-surface: #30223c;
+  --detail-sage: #433055;
+  --detail-green: #dfb7ff;
+  --detail-line: #594467;
+  --detail-shadow: none;
+  background: radial-gradient(ellipse at top right,#382749,transparent 58%),var(--cream);
+}
+.property-detail-page .property-detail-intro { position: static; inset: auto; color: var(--ink); }
+.property-detail-page .property-detail-title h1 { font-family: "DM Sans",Arial,sans-serif; font-weight: 850; letter-spacing: -.045em; }
+.property-detail-page :is(.property-video,.property-photo-viewer) { background: #211c38; }
+.property-detail-page .property-detail-type { background: #ffdf00; color: #211c38; }
+.catalog .propertySearch { border: 1px solid var(--line); }
+@media(max-width:420px){body > header .nav .brand{font-size:1.25rem}.theme-statistics>div{gap:.35rem}.theme-statistics svg{width:1.2rem}}
