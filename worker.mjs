@@ -500,9 +500,13 @@ export default {async fetch(req,env){
          .map(listing=>JSON.stringify([listing.city.trim().toLowerCase(),listing.area.trim().toLowerCase()])));
        const {n:registeredUsers}=await database(env).first("SELECT COUNT(*) AS n FROM accounts WHERE role IN ('user','client') AND id!='preview-catalog'");
        const numbers=new Intl.NumberFormat('en-IN');
-       const statistics=[['Registered Users',registeredUsers,'◉'],['Listed Properties',published.length,'⌂'],['Locations',locations.size,'◇']];
+       const statistics=[
+         ['Registered Users',registeredUsers,'<circle cx="12" cy="7" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2M2 20v-2a4 4 0 0 1 3-4m17 6v-2a4 4 0 0 0-3-4"/><circle cx="4.5" cy="9" r="2"/><circle cx="19.5" cy="9" r="2"/>'],
+         ['Listed Properties',published.length,'<path d="m3 10 9-7 9 7m-2-1v12H5V9m5 12v-7h4v7"/>'],
+         ['Locations',locations.size,'<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>']
+       ];
        html=html.replace('<!-- theme-statistics -->','<div class="wrap"><dl class="theme-statistics" aria-label="BhooRealty statistics">'+
-         statistics.map(([label,value,icon])=>'<div><span aria-hidden="true">'+icon+'</span><div><dt>'+label+'</dt><dd>'+numbers.format(value)+'</dd></div></div>').join('')+
+         statistics.map(([label,value,icon])=>'<div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg><div><dt>'+label+'</dt><dd>'+numbers.format(value)+'</dd></div></div>').join('')+
          '</dl></div>');
      }
      delete data.listings;
