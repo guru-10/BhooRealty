@@ -89,9 +89,23 @@ function account(){
  }
  show('Create your BhooRealty account','<p>Sign-in email: '+esc(home.email)+'</p><p>Enter your mobile number to create your account. You’ll complete your profile next.</p>'+(home.needsOwner?'':form('register',contactFields()+select('Account type','role',[['user','Buyer'],['client','Client / Property owner']]) +optIn()+agreement,'Create account'))+(home.needsOwner?panel('Super admin setup',form('register',contactFields()+'<input type="hidden" name="role" value="super_admin">'+agreement,'Create owner profile')):''));
 }
+function promptSignIn(){
+ const dialog=$('#signin-required-dialog');
+ if(!dialog.open)dialog.showModal();
+}
+document.addEventListener('click',event=>{
+ if(home?.signedIn||!event.target.closest('[data-signin-required]'))return;
+ event.preventDefault();
+ promptSignIn();
+});
+search?.addEventListener('submit',event=>{
+ if(home?.signedIn)return;
+ event.preventDefault();
+ promptSignIn();
+});
 function openPropertyAction(action,id,title){
  if(!home?.signedIn){
-   location.assign('/account');
+   promptSignIn();
    return;
  }
  const dialog=$('#property-dialog'), body=$('#property-dialog-body'), status=$('#property-dialog-status');
@@ -682,7 +696,7 @@ function listingForm(id,website=false){
 }
 $('#themeToggle').onclick=()=>{
  if(route.length===0&&!home?.signedIn){
-   location.assign('/account');
+   promptSignIn();
    return;
  }
  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
@@ -808,6 +822,12 @@ updateHistoryControls();
 setExternalLinkTargets(document);
 try{
  home=JSON.parse($('#page-data').textContent);
+ if(!home.signedIn&&params.get('signin_required')==='1'){
+   const next=new URL(location.href);
+   next.searchParams.delete('signin_required');
+   history.replaceState(null,'',next);
+   promptSignIn();
+ }
  if(route[0]==='properties'&&route[1]){
    detail(home.property);
    const action=params.get('action');
