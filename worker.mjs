@@ -494,6 +494,17 @@ export default {async fetch(req,env){
    if(catalog){
      data.locations=[...data.locations,...data.listings.map(({city,area})=>({city,area}))];
      html=renderCatalog(html,data.listings,data.locations,data.settings,u.searchParams,u.pathname==='/');
+     if(u.pathname==='/'){
+       const published=data.listings.filter(listing=>listing.status==='published');
+       const locations=new Set(published.filter(listing=>listing.city&&listing.area)
+         .map(listing=>JSON.stringify([listing.city.trim().toLowerCase(),listing.area.trim().toLowerCase()])));
+       const {n:registeredUsers}=await database(env).first("SELECT COUNT(*) AS n FROM accounts WHERE role IN ('user','client') AND id!='preview-catalog'");
+       const numbers=new Intl.NumberFormat('en-IN');
+       const statistics=[['Registered Users',registeredUsers,'◉'],['Listed Properties',published.length,'⌂'],['Locations',locations.size,'◇']];
+       html=html.replace('<!-- theme-statistics -->','<div class="wrap"><dl class="theme-statistics" aria-label="BhooRealty statistics">'+
+         statistics.map(([label,value,icon])=>'<div><span aria-hidden="true">'+icon+'</span><div><dt>'+label+'</dt><dd>'+numbers.format(value)+'</dd></div></div>').join('')+
+         '</dl></div>');
+     }
      delete data.listings;
      if(u.pathname==='/properties')html=html.replace(/<section class="(?:about|inspire|cta)"[^>]*>[\s\S]*?<\/section>/g,'')
        .replace(/<img id="heroImage"[^>]*>/,'');
@@ -502,9 +513,10 @@ export default {async fetch(req,env){
      data.settings.menus.map(({label,href})=>'<a href="'+esc(href)+'">'+esc(label)+'</a>').join('')+'</nav>');
    html=html.replace(/<!--copy:([a-z_]+)-->(.*?)<!--\/copy-->/gs,(_,key,markup)=>
      Object.hasOwn(data.settings.copy,key)?esc(data.settings.copy[key]):markup)
-     .replace('<h1 id="hero-heading">Find a home<br>for a <em>brighter</em><br>tomorrow.</h1>',()=>data.settings.heading===defaults.heading?
-       '<h1 id="hero-heading">Find a home<br>for a <em>brighter</em><br>tomorrow.</h1>':'<h1 id="hero-heading">'+esc(data.settings.heading)+'</h1>')
-     .replace('<p>'+defaults.intro+'</p>',()=>'<p>'+esc(data.settings.intro)+'</p>')
+     .replace('<h1 id="hero-heading"><em>Bhoo</em><br>Realty</h1>',()=>data.settings.heading===defaults.heading?
+       '<h1 id="hero-heading"><em>Bhoo</em><br>Realty</h1>':'<h1 id="hero-heading" class="custom-hero-heading">'+esc(data.settings.heading)+'</h1>')
+     .replace('<p>Find, list and discover properties with trust and transparency.</p>',()=>data.settings.intro===defaults.intro?
+       '<p>Find, list and discover properties with trust and transparency.</p>':'<p>'+esc(data.settings.intro)+'</p>')
      .replace('href="tel:+919014323131">+91 90143 23131',()=> 'href="tel:+'+esc(data.settings.contact)+'">'+
        (data.settings.contact===defaults.contact?'+91 90143 23131':'+'+esc(data.settings.contact)))
      .replaceAll('href="https://wa.me/919014323131"','href="https://wa.me/'+esc(data.settings.contact)+'"')
