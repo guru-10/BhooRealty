@@ -216,24 +216,24 @@ function detail(p){
  const map=mapQuery?'<section class="property-location-map"><div class="property-location-map-heading"><div><h2>Location map</h2><p>'+esc(locationLabel)+(pin?'':' · Area preview')+'</p></div>'+
    link('Open in Google Maps','https://www.google.com/maps/search/?api=1&query='+mapQuery)+'</div>'+
    '<iframe title="'+esc((pin?'Property pin':'Area map')+' for '+(locationLabel||p.title))+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps?q='+esc(mapQuery)+'&amp;output=embed"></iframe></section>':'';
- const media=lead||map?'<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-media-lead">'+lead+map+'</div>'+
-   (sidebar?'<div class="property-media-sidebar">'+sidebar+'</div>':'')+'</div>':'';
  const actions=(canEnquire(p)?propertyAction('Enquire','enquire',p,'goldBtn'):'')+
    propertyAction('Share property','share',p)+
    (p.status==='published'&&canOptIn(home.me?.role)&&!home.me.suspended?
      (completedProfile(home.me)?savedForm(p.id,home.saved):link('Complete profile to save','/dashboard/profile')):'');
  const description=p.description?.trim();
+ const about=description?'<section class="property-detail-about"><h2>About this property</h2><p class="property-description">'+esc(description)+'</p></section>':'';
+ const mainColumn=(lead?'<div class="property-media-lead">'+lead+'</div>':'')+map+about+propertyInventory(p)+reraDetails(p);
+ const media='<div class="property-media'+(sidebar?' has-gallery':'')+'"><div class="property-detail-main">'+mainColumn+'</div>'+
+   (sidebar?'<aside class="property-media-sidebar" aria-label="Property media">'+sidebar+'</aside>':'')+'</div>';
  interior.classList.add('property-detail-page');
  show(p.title,
-   '<header class="property-detail-intro"><div class="property-detail-identity">'+
+   '<section class="property-detail-intro" aria-labelledby="workspace-title"><div class="property-detail-identity">'+
    (p.type?'<span class="property-detail-type">'+esc(p.type)+'</span>':'')+
    '<div class="property-detail-title"></div>'+
    (locationLabel?'<p class="property-detail-location">'+esc(locationLabel)+'</p>':'')+
    '</div><div class="property-detail-offer"><div class="property-price">'+priceSummary(p)+'</div>'+
-   '<div class="card-actions">'+actions+'</div></div></header>'+
-   media+reraDetails(p)+
-   (description?'<section class="property-detail-about"><h2>About this property</h2><p class="property-description">'+esc(description)+'</p></section>':'')+
-   propertyInventory(p)+viewer);
+   '<div class="card-actions">'+actions+'</div></div></section>'+
+   media+viewer);
  const titleNode=$('#workspace-title');
  const pageHeading=titleNode.parentElement;
  content.querySelector('.property-detail-title').append(titleNode);
