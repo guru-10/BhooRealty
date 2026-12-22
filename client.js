@@ -37,6 +37,7 @@ function show(title,html){
  $('#workspace-message').hidden=true;
  content.innerHTML=html;
  setExternalLinkTargets(content);
+ observePageMotion(content);
 
 }
 function message(text){
@@ -810,7 +811,36 @@ for(const button of historyControls){
 window.navigation?.addEventListener('currententrychange',updateHistoryControls);
 window.addEventListener('pageshow',updateHistoryControls);
 updateHistoryControls();
+const motionGroups=[
+ ['.property,.dashboard-metric','rise'],
+ ['.property-media-lead,.dashboard-property-feature','wipe'],
+ ['.property-gallery .property-photo-trigger,.aboutVisual','scrapbook'],
+ ['.dashboard-sidebar,.page-heading','pan'],
+ ['.dashboard-section,.sectionHead,.policy-copy,.property-detail-about,.aboutText,.ctaRow','fade'],
+ ['.property-media-group,.propertySearch,.portal-form','pop']
+];
+const motionObserver=typeof IntersectionObserver==='function'&&
+ window.matchMedia('(prefers-reduced-motion: no-preference)').matches?
+ new IntersectionObserver(entries=>{
+   for(const entry of entries){
+     if(!entry.isIntersecting)continue;
+     entry.target.classList.add('motion-visible');
+     motionObserver.unobserve(entry.target);
+   }
+ },{threshold:0.08}):null;
+function observePageMotion(root){
+ if(!motionObserver)return;
+ for(const [selector,effect] of motionGroups){
+   root.querySelectorAll(selector).forEach((element,index)=>{
+     if(element.hasAttribute('data-motion'))return;
+     element.dataset.motion=effect;
+     element.style.setProperty('--motion-delay',Math.min(index,4)*48+'ms');
+     motionObserver.observe(element);
+   });
+ }
+}
 setExternalLinkTargets(document);
+observePageMotion(document);
 try{
  home=JSON.parse($('#page-data').textContent);
  if(!home.signedIn&&params.get('signin_required')==='1'){
