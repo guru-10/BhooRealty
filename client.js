@@ -98,11 +98,6 @@ document.addEventListener('click',event=>{
  event.preventDefault();
  promptSignIn();
 });
-search?.addEventListener('submit',event=>{
- if(home?.signedIn)return;
- event.preventDefault();
- promptSignIn();
-});
 function openPropertyAction(action,id,title){
  if(!home?.signedIn){
    promptSignIn();
@@ -695,10 +690,6 @@ function listingForm(id,website=false){
  updatePrice();
 }
 $('#themeToggle').onclick=()=>{
- if(route.length===0&&!home?.signedIn){
-   promptSignIn();
-   return;
- }
  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=next;
  localStorage.setItem('bhoo-theme',next);
