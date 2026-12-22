@@ -231,7 +231,7 @@ function detail(p){
    (locationLabel?'<p class="property-detail-location">'+esc(locationLabel)+'</p>':'')+
    '</div><div class="property-detail-offer"><div class="property-price">'+priceSummary(p)+'</div>'+
    '<div class="card-actions">'+actions+'</div></div></header>'+
-   media+
+   media+reraDetails(p)+
    (description?'<section class="property-detail-about"><h2>About this property</h2><p class="property-description">'+esc(description)+'</p></section>':'')+
    propertyInventory(p)+viewer);
  const titleNode=$('#workspace-title');
@@ -630,6 +630,9 @@ function listingForm(id,website=false){
  field('City','city',p.city??'Tirupati','text','required')+field('Area','area',p.area,'text','required')+
  field('Google Maps pin link','map_link',propertyMedia(p).map?.link,'url','maxlength="4000" placeholder="https://maps.app.goo.gl/…" aria-describedby="property-map-help"')+
  '<p id="property-map-help">Drop a pin on the property in Google Maps, then choose Share and paste the copied link.</p>'+
+ '<fieldset class="settings-editor"><legend>RERA registration</legend><p>Enter the registered project details when applicable.</p>'+
+ field('RERA registration number','rera_number',propertyMedia(p).rera?.number,'text','maxlength="100"')+
+ field('RERA authority website','rera_url',propertyMedia(p).rera?.website,'url','maxlength="2000"')+'</fieldset>'+
  select('Property type','type',types,p.type)+
  '<fieldset class="settings-editor" data-base-price><legend>Property pricing</legend>'+
  select('Pricing mode','price_unit',pricingModes,pricingMode(p))+
@@ -812,11 +815,12 @@ window.navigation?.addEventListener('currententrychange',updateHistoryControls);
 window.addEventListener('pageshow',updateHistoryControls);
 updateHistoryControls();
 const motionGroups=[
- ['.property,.dashboard-metric','rise'],
+ ['.property','fade'],
+ ['.dashboard-metric','rise'],
  ['.property-media-lead,.dashboard-property-feature','wipe'],
  ['.property-gallery .property-photo-trigger,.aboutVisual','scrapbook'],
  ['.dashboard-sidebar,.page-heading','pan'],
- ['.dashboard-section,.sectionHead,.policy-copy,.property-detail-about,.aboutText,.ctaRow','fade'],
+ ['.dashboard-section,.sectionHead,.property-detail-about,.aboutText,.ctaRow,.inspireText','fade'],
  ['.property-media-group,.propertySearch,.portal-form','pop']
 ];
 const motionObserver=typeof IntersectionObserver==='function'&&
@@ -829,7 +833,7 @@ const motionObserver=typeof IntersectionObserver==='function'&&
    }
  },{threshold:0.08}):null;
 function observePageMotion(root){
- if(!motionObserver)return;
+ if(!motionObserver||document.documentElement.classList.contains('legal-document'))return;
  for(const [selector,effect] of motionGroups){
    root.querySelectorAll(selector).forEach((element,index)=>{
      if(element.hasAttribute('data-motion'))return;

@@ -71,7 +71,7 @@ function propertyMedia(property){
  try{
    const data=JSON.parse(value);
    const videos=Array.isArray(data)?data:data?.videos;
-   return {videos:Array.isArray(videos)?videos.filter(link=>typeof link==='string'):[],map:data?.map??null};
+   return {videos:Array.isArray(videos)?videos.filter(link=>typeof link==='string'):[],map:data?.map??null,rera:data?.rera??null};
  }catch{return {videos:[],map:null};}
 }
 const propertyVideos=property=>propertyMedia(property).videos;
@@ -94,4 +94,13 @@ function mapPin(address){
  if(!coordinates)return '';
  const lat=Number(coordinates[1]),lng=Number(coordinates[2]);
  return Math.abs(lat)<=90&&Math.abs(lng)<=180?lat+','+lng:'';
+}
+
+function reraDetails(property){
+ const rera=propertyMedia(property).rera;
+ if(!rera?.number||typeof rera.website!=='string')return '';
+ const authority=URL.parse(rera.website);
+ if(authority?.protocol!=='https:')return '';
+ return '<p class="rera-details">RERA registration <strong>'+esc(rera.number)+'</strong> · '+
+   '<a class="textLink" href="'+esc(authority.href)+'" target="_blank" rel="noopener">Authority website</a></p>';
 }

@@ -46,7 +46,7 @@ async function readSettings(store){
 const readLocations=store=>store.all('SELECT city,area FROM website_locations ORDER BY city,area');
 
 const readListings=async store=>{
- const listings=await store.all("SELECT id,title,city,area,type,price,pictures,cover,price_unit,area_sqft,price_onwards,units,status FROM listings WHERE status='published' ORDER BY created_at DESC");
+ const listings=await store.all("SELECT id,title,city,area,type,price,pictures,cover,video,price_unit,area_sqft,price_onwards,units,status FROM listings WHERE status='published' ORDER BY created_at DESC");
  return listings;
 };
 const readListing=(store,key)=>store.first("SELECT * FROM listings WHERE id=? AND status='published'",key);
@@ -69,11 +69,13 @@ function renderCatalog(html,listings,locations,settings,params,landing){
      (image?'<img loading="lazy" decoding="async" src="'+esc(image)+'" alt="'+esc(p.title)+'">':'')+
      '<span class="status">'+esc(p.type)+'</span></div><div class="propertyInfo"><h3>'+esc(p.title)+
      '</h3><p class="place">'+esc(p.area+', '+p.city)+'</p><div class="priceRow">'+priceSummary(p)+
-     '</div><div class="card-actions"><a class="textLink" href="'+path+'">View property</a>'+
+     '</div>'+reraDetails(p)+'<div class="card-actions"><a class="textLink" href="'+path+'">View property</a>'+
      propertyAction('Share','share',p)+'</div></div></article>';
  }).join('');
  const cities=[...new Set(locations.map(p=>p.city))].sort();
  const areas=[...new Set(locations.filter(p=>p.area&&(!city||p.city===city)).map(p=>p.area))].sort();
+ const filtered=Boolean(city||area||type||budget);
+ if(!filtered)html=html.replace(/<a class="textLink clear-filters"[^>]*>[\s\S]*?<\/a>/,'');
  return html.replace('<!-- listing-count -->',results)
    .replace('<!-- listing-cards -->',()=>cards)
    .replace('<!-- more-properties -->',landing?'<div class="view-more-properties"><a class="goldBtn" href="/properties">View more properties</a></div>':'')
@@ -406,7 +408,15 @@ async function api(req,env,u) {
        map={link:linkText,pin};
      }
    }
-   const video=map?JSON.stringify({videos,map}):videos.length>1?JSON.stringify(videos):videos[0]||'';
+   let rera=propertyMedia(existing||{}).rera;
+   if(Object.hasOwn(body,'rera_number')||Object.hasOwn(body,'rera_url')){
+     const number=str(body.rera_number,100);
+     const authority=str(body.rera_url,2000);
+     const website=url(authority);
+     assert((!number&&!authority)||(number&&website),'Provide both the RERA registration number and the authority HTTPS website, or leave both blank.');
+     rera=number?{number,website}:null;
+   }
+   const video=map||rera?JSON.stringify({videos,map,rera}):videos.length>1?JSON.stringify(videos):videos[0]||'';
    const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),video,status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
    if(existing){
      const saved=await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=? AND status != \'deleted\'',...values,existing.id);
@@ -496,7 +506,7 @@ export default {async fetch(req,env){
    const accountLabel=data.me?'My Dashboard':data.signedIn?'My Account':'Login / Register';
    let html=catalog?HTML:HTML.replace(/<main id="landing">[\s\S]*?<\/main>/,'');
    if(!catalog&&!policy)html=html.replace('id="interior" hidden','id="interior" aria-busy="true"');
-   if(policy)html=html.replace(/<title>.*?<\/title>/,'<title>'+policy.title+' | BhooRealty</title>').replace('<!-- policy -->','<main class="interior"><div class="wrap"><article class="policy-copy"><!-- home-icon --><h1>'+policy.title+'</h1><p>Effective 1 December 2026</p>'+policy.content+'</article></div></main>');
+   if(policy)html=html.replace('<html lang="en">','<html lang="en" class="legal-document">').replace(/<title>.*?<\/title>/,'<title>'+policy.title+' | BhooRealty</title>').replace('<!-- policy -->','<main class="interior"><div class="wrap"><article class="policy-copy"><!-- home-icon --><h1>'+policy.title+'</h1><p>Effective 1 December 2026</p>'+policy.content+'</article></div></main>');
    if(u.pathname!=='/')html=html.replace('class="home-page"',u.pathname==='/properties'?'class="inner-page catalog"':'class="inner-page"');
    if(catalog){
      data.locations=[...data.locations,...data.listings.map(({city,area})=>({city,area}))];
@@ -516,9 +526,13 @@ export default {async fetch(req,env){
          statistics.map(([label,value,icon])=>'<div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg><div><dt>'+label+'</dt><dd>'+numbers.format(value)+'</dd></div></div>').join('')+
          '</dl></div>');
      }
+     if(u.pathname==='/'){
+       const photoListing=data.listings.find(listing=>listing.status==='published'&&cover(listing));
+       if(photoListing)html=html.replace(/<img[^>]* data-closing-photo>/,()=>'<img loading="lazy" decoding="async" src="'+esc(cover(photoListing))+'" alt="'+esc(photoListing.title)+'">');
+     }
      delete data.listings;
      if(u.pathname==='/properties')html=html.replace(/<section class="(?:about|inspire|cta)"[^>]*>[\s\S]*?<\/section>/g,'')
-       .replace(/<img id="heroImage"[^>]*>/,'');
+       .replace(/<section class="hero">[\s\S]*?<\/section>/,'<section class="catalog-intro"><div class="wrap"><h1>Properties</h1></div></section>');
    }
    html=html.replace(/<nav class="navlinks">.*?<\/nav>/s,()=>'<nav class="navlinks" aria-label="Main navigation">'+
      data.settings.menus.map(({label,href})=>'<a href="'+esc(href)+'">'+esc(label)+'</a>').join('')+'</nav>');

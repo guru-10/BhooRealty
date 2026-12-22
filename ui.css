@@ -707,3 +707,31 @@ html[data-theme="dark"] body > header .nav .brand { color: #f7edff; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.catalog-intro { padding-block: clamp(1rem,3vw,2.2rem); background: var(--paper); border-bottom:1px solid var(--line); }
+.catalog-intro h1 { margin:0; font:700 clamp(1.9rem,4vw,3rem)/1.1 "Playfair Display",serif; }
+.catalog .catalog-intro + .searchWrap { margin: .8rem auto 0; }
+.rera-details { font-size:.875rem; line-height:1.5; }
+.propertyInfo .rera-details { margin:.45rem 0; overflow-wrap:anywhere; }
+.legal-document { scroll-behavior:auto; }
+.legal-document *, .legal-document *::before, .legal-document *::after { animation:none!important; transition:none!important; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes bhoo-hero-settle { from { scale:1.065; } to { scale:1; } }
+  @keyframes bhoo-play-ring { from { scale:1; opacity:.65; } to { scale:1.45; opacity:0; } }
+  .home-page .heroBg { animation:bhoo-hero-settle 5.5s ease-out both; transform-origin:70% 48%; }
+  .home-page .heroActions a { animation:bhoo-slide-in 520ms 225ms ease-out backwards; }
+  .home-page .heroActions a + a { animation-delay:300ms; }
+  .property { transition:translate 200ms ease,box-shadow 200ms ease; }
+  .property .propertyPhoto img { transition:scale 260ms ease; }
+  .property:focus-within { translate:0 -4px; box-shadow:0 12px 27px #211c3833; }
+  .property:focus-within .propertyPhoto img { scale:1.04; }
+  .play::after { content:""; position:absolute; inset:0; border:2px solid currentColor; border-radius:50%; pointer-events:none; opacity:0; }
+  .aboutVisual.motion-visible .play::after,.play:is(:hover,:focus-visible)::after { animation:bhoo-play-ring 1.5s ease-out 2; }
+  .navlinks a { background-image:linear-gradient(currentColor,currentColor); background-size:0 1px; background-position:0 100%; background-repeat:no-repeat; transition:background-size 180ms ease; }
+  body > header .nav .navlinks a:hover,.navlinks a:focus-visible { background-size:100% 1px; text-decoration:none; }
+  :is(.goldBtn,.ghostBtn,.navcta):active { scale:.97; }
+  @media (hover:hover) {
+    .property:hover { translate:0 -4px; transform:none; }
+    .property:hover .propertyPhoto img { scale:1.04; }
+  }
+}
