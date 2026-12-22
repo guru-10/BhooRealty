@@ -670,3 +670,40 @@ html[data-theme="dark"] body > header .nav .brand { color: #f7edff; }
     :is(.theme-categories a,.property,.heroActions a):hover { transform: translateY(-3px); box-shadow: 0 8px 20px #39255226; }
   }
 }
+
+/* Motion across public pages, account flows and dashboards. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes bhoo-rise { from { opacity:.2; translate:0 20px; } to { opacity:1; translate:0 0; } }
+  @keyframes bhoo-fade { from { opacity:.3; } to { opacity:1; } }
+  @keyframes bhoo-pan { from { translate:-10px 0; opacity:.35; } to { translate:0 0; opacity:1; } }
+  @keyframes bhoo-pop { 0% { scale:.94; opacity:.4; } 70% { scale:1.015; } 100% { scale:1; opacity:1; } }
+  @keyframes bhoo-wipe { from { clip-path:inset(0 10% 0 0 round 14px); filter:blur(3px); opacity:.55; } to { clip-path:inset(0 round 14px); filter:blur(0); opacity:1; } }
+  @keyframes bhoo-drift { from { translate:0 6px; } to { translate:0 -4px; } }
+  @keyframes bhoo-tumble { from { rotate:-9deg; } to { rotate:0deg; } }
+  @keyframes bhoo-scrapbook { from { rotate:-1.8deg; scale:.95; opacity:.5; } to { rotate:0deg; scale:1; opacity:1; } }
+  @keyframes bhoo-stomp { 0% { scale:.92; } 60% { scale:1.045; } 100% { scale:1; } }
+  @keyframes bhoo-flicker { 0%,100% { opacity:1; } 45% { opacity:.72; } }
+  @keyframes bhoo-pulse { 50% { scale:1.045; } }
+  @keyframes bhoo-wiggle { 30% { rotate:-6deg; } 65% { rotate:5deg; } }
+  [data-motion].motion-visible {
+    animation: var(--bhoo-motion,bhoo-rise) 540ms cubic-bezier(.2,.72,.3,1) backwards;
+    animation-delay: var(--motion-delay,0ms);
+  }
+  [data-motion="fade"] { --bhoo-motion:bhoo-fade; }
+  [data-motion="pan"] { --bhoo-motion:bhoo-pan; }
+  [data-motion="pop"] { --bhoo-motion:bhoo-pop; }
+  [data-motion="wipe"] { --bhoo-motion:bhoo-wipe; }
+  [data-motion="scrapbook"] { --bhoo-motion:bhoo-scrapbook; }
+  .home-page .hero .eyebrow { animation: bhoo-flicker 420ms ease-out both; }
+  .home-page .heroContent > .theme-categories a > span { animation: bhoo-drift 2.8s ease-in-out 700ms 2 alternate; }
+  :is(.property-dialog,.property-photo-viewer)[open] { animation: bhoo-pop 240ms ease-out backwards; }
+  .dashboard-review-alert:focus-visible strong { animation: bhoo-stomp 280ms ease-out; }
+  @media (hover:hover) {
+    .theme-categories a:hover svg { animation: bhoo-tumble 290ms ease-out; }
+    .dashboard-review-alert:hover svg,.property-row-action:hover svg { animation: bhoo-wiggle 340ms ease-out; }
+    :is(.card-actions,.heroActions,.ctaRow) .goldBtn:hover { animation: bhoo-pulse 360ms ease-in-out; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
