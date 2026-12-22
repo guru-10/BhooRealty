@@ -488,7 +488,7 @@ export default {async fetch(req,env){
    const [,section,encodedKey]=u.pathname.split('/');
    const key=section==='properties'&&encodedKey?decodeURIComponent(encodedKey):null;
    const data=await pageData(req,env,{catalog,key,dashboard:section==='dashboard',account:section==='account',view:encodedKey||'overview',params:u.searchParams});
-   if(section==='properties'&&!data.signedIn)return Response.redirect(u.origin+'/?signin_required=1',302);
+   if(key&&!data.signedIn)return Response.redirect(u.origin+'/?signin_required=1',302);
    if(section==='account'&&data.me)return Response.redirect(u.origin+'/dashboard',302);
    if(section==='dashboard'&&!data.me)return Response.redirect(u.origin+'/account',302);
    if(!data.me?.id)delete data.me;
@@ -540,12 +540,12 @@ export default {async fetch(req,env){
      '<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a></nav>';
    html=html.replaceAll('<!-- home-icon -->',()=>pageNavigation);
    if(u.pathname==='/properties')html=html.replace('<main id="landing">','<main id="landing"><div class="wrap catalog-navigation">'+pageNavigation+'</div>');
-   if(u.pathname==='/'&&!data.signedIn){
-     // Keep scrolling, section navigation and policy links available to guests.
-     html=html.replace(/(<a\b[^>]*\bhref=")([^"]*)(")/gi,(markup,start,href,end)=>
-       href==='/'||href.startsWith('#')||href.startsWith('/#')||
-       ['/account','/terms-and-conditions','/privacy-policy','/legal-policy'].includes(href)
-         ?markup:start.replace(/^<a\b/i,'<a data-signin-required')+'/account'+end);
+   if(!data.signedIn){
+     const videoLinks=new Set([data.settings.youtube,data.settings.landing_video].filter(Boolean).map(esc));
+     html=html.replace(/(<a\b[^>]*\bhref=")([^"]*)(")/gi,(markup,start,href,end)=>{
+       const protectedLink=/^\/properties\/[^/?#]+/.test(href)||videoLinks.has(href);
+       return protectedLink?start.replace(/^<a\b/i,'<a data-signin-required')+'/account'+end:markup;
+     });
    }
    const payload=JSON.stringify(data).replaceAll('<','\\u003c');
    html=html.replace('<a href="/account" class="navcta" id="account">Login / Register</a>',
