@@ -40,23 +40,26 @@ async function readSettings(store){
    {label:copy.menu_home||'Home',href:'/'},{label:copy.menu_properties||'Properties',href:'/properties'},
    {label:copy.menu_about||'About',href:'/#about'},{label:copy.menu_contact||'Contact',href:'/#contact'}
  ];
- return {...defaults,...row,copy,menus,budgets:row?JSON.parse(row.budget_options):defaultBudgets};
+ const featured=Array.isArray(copy.featured_listing_ids)?copy.featured_listing_ids:[];
+ return {...defaults,...row,copy,menus,featured,budgets:row?JSON.parse(row.budget_options):defaultBudgets};
 }
 const readLocations=store=>store.all('SELECT city,area FROM website_locations ORDER BY city,area');
 
 const readListings=async store=>{
- const listings=await store.all("SELECT id,title,city,area,type,price,pictures,cover,price_unit,area_sqft,price_onwards,units,status FROM listings WHERE status='published' ORDER BY created_at DESC");
- return listings.length?listings:sample;
+ const listings=await store.all("SELECT id,title,city,area,type,price,pictures,cover,video,price_unit,area_sqft,price_onwards,units,status FROM listings WHERE status='published' ORDER BY created_at DESC");
+ return listings;
 };
-const readListing=(store,key)=>sample.find(p=>p.id===key)??store.first("SELECT * FROM listings WHERE id=? AND status='published'",key);
+const readListing=(store,key)=>store.first("SELECT * FROM listings WHERE id=? AND status='published'",key);
 
-function renderCatalog(html,listings,locations,settings,params){
+function renderCatalog(html,listings,locations,settings,params,landing){
  const city=params.get('city')||'';
  const area=params.get('area')||'';
  const type=params.get('type')||'';
  const budget=Number(params.get('budget'))||0;
- const visible=listings.filter(p=>(!city||p.city===city)&&(!area||p.area===area)&&
-   (!type||p.type===type)&&(!budget||(p.status==='sample'||canEnquire(p))&&total(p)<=budget));
+ const matches=listings.filter(p=>(!city||p.city===city)&&(!area||p.area===area)&&
+   (!type||p.type===type)&&(!budget||(p.status==='sample'||canEnquire(p))&&total(p)!==null&&total(p)<=budget));
+ const selected=settings.featured.map(id=>matches.find(p=>p.id===id)).filter(Boolean);
+ const visible=landing?(settings.featured.length?selected:matches).slice(0,3):matches;
  const count=visible.length;
  const results=count?count+(count===1?' property':' properties')+
    (visible.every(p=>p.status==='sample')?' · Example listings':''):'No properties match these filters.';
@@ -66,13 +69,16 @@ function renderCatalog(html,listings,locations,settings,params){
      (image?'<img loading="lazy" decoding="async" src="'+esc(image)+'" alt="'+esc(p.title)+'">':'')+
      '<span class="status">'+esc(p.type)+'</span></div><div class="propertyInfo"><h3>'+esc(p.title)+
      '</h3><p class="place">'+esc(p.area+', '+p.city)+'</p><div class="priceRow">'+priceSummary(p)+
-     '</div><div class="card-actions"><a class="textLink" href="'+path+'">View property</a>'+
+     '</div>'+reraDetails(p)+'<div class="card-actions"><a class="textLink" href="'+path+'">View property</a>'+
      propertyAction('Share','share',p)+'</div></div></article>';
  }).join('');
  const cities=[...new Set(locations.map(p=>p.city))].sort();
  const areas=[...new Set(locations.filter(p=>p.area&&(!city||p.city===city)).map(p=>p.area))].sort();
+ const filtered=Boolean(city||area||type||budget);
+ if(!filtered)html=html.replace(/<a class="textLink clear-filters"[^>]*>[\s\S]*?<\/a>/,'');
  return html.replace('<!-- listing-count -->',results)
    .replace('<!-- listing-cards -->',()=>cards)
+   .replace('<!-- more-properties -->',landing?'<div class="view-more-properties"><a class="goldBtn" href="/properties">View more properties</a></div>':'')
    .replace('<!-- city-options -->',()=>options(cities,city))
    .replace('<!-- area-options -->',()=>options(areas,area))
    .replace('<!-- budget-options -->',()=>options(settings.budgets.map(value=>[String(value),money(value)]),params.get('budget')))
@@ -98,10 +104,14 @@ async function managementDashboard(store,me,view,params){
  const owner=me.role==='super_admin';
  const result={listings:[],accounts:[],enquiries:[],saved:[]};
  const id=str(params.get('id'));
+ if(owner){
+   result.pendingReviewCount=(await first("SELECT COUNT(*) AS n FROM listings WHERE status='pending'")).n;
+   if(view==='settings')result.featuredChoices=await all("SELECT id,title,city FROM listings WHERE status='published' ORDER BY title COLLATE NOCASE,id");
+ }
  if(view==='overview'){
    const [accounts,listings,enquiries]=await Promise.all([
-     all('SELECT role,COUNT(*) AS n FROM accounts GROUP BY role'),
-     all('SELECT status,COUNT(*) AS n FROM listings GROUP BY status'),
+     all("SELECT role,COUNT(*) AS n FROM accounts WHERE id != 'preview-catalog' GROUP BY role"),
+     all('SELECT status,COUNT(*) AS n FROM listings WHERE status != \'deleted\' GROUP BY status'),
      first('SELECT COUNT(*) AS n FROM enquiries')
    ]);
    result.summary={accounts:Object.fromEntries(accounts.map(x=>[x.role,x.n])),listings:Object.fromEntries(listings.map(x=>[x.status,x.n])),enquiries:enquiries.n};
@@ -111,18 +121,26 @@ async function managementDashboard(store,me,view,params){
    const filter=kind==='user'||kind==='client'?'role=?':kind==='staff'?"role NOT IN ('user','client')":'1=1';
    const bindings=kind==='user'||kind==='client'?[kind]:[];
    if(q)bindings.push(q,q,q,q);
-   result.directory=await dashboardPage(store,accountColumns,'FROM accounts',' WHERE '+filter+
+   result.directory=await dashboardPage(store,accountColumns,'FROM accounts'," WHERE id != 'preview-catalog' AND ("+filter+')'+
      (q?' AND (instr(lower(name),lower(?)) OR instr(lower(email),lower(?)) OR instr(phone,?) OR instr(lower(city),lower(?)))':''),bindings,'name COLLATE NOCASE,id',params);
  }else if(view==='properties'){
-   result.properties=await dashboardPage(store,'id,title,city,area,price,price_unit,area_sqft,price_onwards,units,status','FROM listings','',[],'created_at DESC,id DESC',params);
+   const columns='id,title,city,area,price,price_unit,area_sqft,price_onwards,units,status';
+   const order='created_at DESC,id DESC';
+   if(owner){
+     const reviewParams=new URLSearchParams({page:params.get('review_page')||'1'});
+     [result.properties,result.pendingProperties]=await Promise.all([
+       dashboardPage(store,columns,'FROM listings'," WHERE status NOT IN ('pending','deleted')",[],order,params),
+       dashboardPage(store,columns,'FROM listings'," WHERE status='pending'",[],order,reviewParams)
+     ]);
+   }else result.properties=await dashboardPage(store,columns,'FROM listings'," WHERE status!='deleted'",[],order,params);
  }else if(view==='enquiries'){
    result.activity=await dashboardPage(store,'e.id,e.created_at,l.title,a.name AS buyer_name',enquiriesJoin,'',[],'e.created_at DESC,e.id DESC',params);
  }else if((view==='account'&&!owner||view==='suspend'&&owner)&&id){
-   const row=await first('SELECT '+accountColumns+' FROM accounts WHERE id=?',id);
+   const row=await first('SELECT '+accountColumns+" FROM accounts WHERE id=? AND id!='preview-catalog'",id);
    if(row)result.accounts=[row];
  }else if(view==='listing'&&!owner||view==='settings'&&owner){
    const key=view==='settings'?str(params.get('edit')):id;
-   const listing=key&&key!=='new'?await first('SELECT * FROM listings WHERE id=?',key):null;
+   const listing=key&&key!=='new'?await first('SELECT l.*, a.role AS owner_role FROM listings l JOIN accounts a ON a.id=l.owner WHERE l.id=? AND l.status != \'deleted\'',key):null;
    if(listing)result.listings=[listing];
  }
  return result;
@@ -133,7 +151,7 @@ async function readDashboard(store,me,view="overview",params=new URLSearchParams
  const {all}=store;
  const employee=me.role==='employee';
  const [listings,accounts,enquiries,saved]=await Promise.all([
-   employee ? all('SELECT l.* FROM listings l JOIN accounts a ON l.owner=a.id WHERE a.assigned_to=? OR l.owner=?',me.id,me.id) : all('SELECT * FROM listings WHERE owner=?',me.id),
+   employee ? all('SELECT l.* FROM listings l JOIN accounts a ON l.owner=a.id WHERE (a.assigned_to=? OR l.owner=?) AND l.status != \'deleted\'',me.id,me.id) : all('SELECT * FROM listings WHERE owner=? AND status != \'deleted\'',me.id),
    employee ? all("SELECT id,name,email,phone,phone_region,role,suspended FROM accounts WHERE assigned_to=?",me.id) : [],
    all(`SELECT e.*, l.title, a.name AS buyer_name FROM enquiries e JOIN listings l ON e.property=l.id JOIN accounts a ON a.id=e.buyer WHERE e.buyer=? ORDER BY e.created_at DESC`,me.id),
    canOptIn(me.role)?all("SELECT l.id,l.title,l.city,l.area,l.type,l.price,l.price_unit,l.area_sqft,l.price_onwards,l.units,l.status FROM saved_properties s JOIN listings l ON l.id=s.property_id WHERE s.account_id=? AND l.status IN ('published','completed') ORDER BY s.saved_at DESC",me.id):[]
@@ -157,16 +175,35 @@ async function pageData(req,env,{catalog=false,key=null,dashboard=false,account=
  return {me:profile,signedIn:!!id,email:me?undefined:email,needsOwner,settings,listings,property,dashboardData,saved,locations};
 }
 
+async function resolveMapsPin(value){
+ let address=mapsAddress(value);
+ for(let redirects=0;address&&isShortMapsLink(address)&&redirects<3;redirects++){
+   try{
+     const response=await fetch(address.href,{redirect:'manual',signal:AbortSignal.timeout(2500)});
+     const location=response.headers.get('location');
+     await response.body?.cancel();
+     if(response.status<300||response.status>=400||!location)return '';
+     address=mapsAddress(new URL(location,address).href);
+   }catch{return '';}
+ }
+ return address?mapPin(address):'';
+}
 async function api(req,env,u) {
  const path=u.pathname.slice(5);
  if(req.method==='GET'){
-   if(path==='home')return json(await pageData(req,env,{catalog:true,account:true}));
+   if(path==='home'){
+     const data=await pageData(req,env,{catalog:true,account:true});
+     assert(data.signedIn,'Sign in first.',401);
+     return json(data);
+   }
    const store=database(env);
    if(path==='session'){
      const {id,me}=await session(req,env,store);
      return json({signedIn:!!id,accountId:me?.id??null,profileComplete:profileComplete(me),suspended:!!me?.suspended});
    }
    if(path==='listing'){
+     const {id}=await session(req,env,store);
+     assert(id,'Sign in first.',401);
      const listing=await readListing(store,u.searchParams.get('id'));
      assert(listing,'Property unavailable.',404);
      return json(listing);
@@ -194,9 +231,9 @@ async function api(req,env,u) {
    assert(env.BUCKET,'Image uploads are unavailable.',503);
    const mime=req.headers.get('content-type');
    assert(['image/jpeg','image/png','image/webp','image/avif'].includes(mime),'Use a JPEG, PNG, WebP or AVIF image.');
-   assert(Number(req.headers.get('content-length'))<=5000000,'Use an image under 5 MB.');
+   assert(Number(req.headers.get('content-length'))<=2000000,'Each image must be 2 MB or smaller.');
    const bytes=await req.arrayBuffer();
-   assert(bytes.byteLength>0 && bytes.byteLength<=5000000,'Use an image under 5 MB.');
+   assert(bytes.byteLength>0 && bytes.byteLength<=2000000,'Each image must be 2 MB or smaller.');
    const key=crypto.randomUUID();
    await env.BUCKET.put(key,bytes,{httpMetadata:{contentType:mime}});
    return json({url:u.origin+'/media/'+key});
@@ -274,6 +311,11 @@ async function api(req,env,u) {
      assert(label&&(local||url(href)),'Add a label and a valid site path or HTTPS URL for each menu link.');
      return {label,href};
    });
+   const featured=[body.featured_1,body.featured_2,body.featured_3].map(id=>str(id,100)).filter(Boolean);
+   assert(new Set(featured).size===featured.length,'Choose a different property for each featured slot.');
+   const approved=await Promise.all(featured.map(id=>first("SELECT id FROM listings WHERE id=? AND status='published'",id)));
+   assert(approved.every(Boolean),'Only approved listings can be featured.');
+   copy.featured_listing_ids=featured;
    const region=str(body.contact_region,2);
    const localNumber=str(body.contact_number,24).replace(/[ ()-]/g,'').replace(region==='IN'?/^0(?=\d{10}$)/:/^$/, '');
    const contact=Object.hasOwn(CALLING_CODES,region)?CALLING_CODES[region]+localNumber:'';
@@ -290,7 +332,7 @@ async function api(req,env,u) {
    await run('INSERT OR IGNORE INTO website_locations(city,area) VALUES(?,?)',existing?.city||city,area);
  } else if(path==='save-listing'||path==='website-listing'){
    assert(path==='website-listing'?owner:!owner&&(manager||employee||me.role==='client'),'Listing access required.',403);
-   const existing=body.id? await first('SELECT * FROM listings WHERE id=?',str(body.id)):null;
+   const existing=body.id? await first('SELECT * FROM listings WHERE id=? AND status != \'deleted\'',str(body.id)):null;
    if(body.id) assert(existing,'Property unavailable.',404);
    const ownerEmail=str(body.owner_email).toLowerCase();
    const target=!existing&&manager&&ownerEmail?
@@ -301,13 +343,17 @@ async function api(req,env,u) {
    const pictures=(Array.isArray(body.pictures)?body.pictures:[]).slice(0,8).map(v=>url(str(v,2000))).filter(Boolean);
    const description=str(body.description,4000);
    assert(title && city && area && description && types.includes(type),'Enter complete property details.');
-   const status=manager && ['draft','published','completed','archived'].includes(body.status) ? body.status : body.status==='draft'?'draft':'pending';
-   function validatedPrice(mode,amount,size){
+   const canPublish=owner||(manager&&target.role!=='client');
+   const clientSubmission=me.role==='client';
+   const status=clientSubmission?'pending':manager&&['pending','rejected'].includes(existing?.status)?existing.status:canPublish&&['draft','published','completed','archived'].includes(body.status)
+     ? body.status : body.status==='draft'?'draft':'pending';
+   function validatedPrice(mode,amount,size,requireArea=false){
      const price=Number(amount);
      const area=size===''||size==null?null:Number(size);
      assert(pricingModes.some(([key])=>key===mode)&&Number.isSafeInteger(price)&&price>0,'Enter a valid pricing mode and positive price.');
-     assert(area===null||Number.isFinite(area)&&area>0&&area<=1e9,'Enter a valid area in square feet.');
-     assert(mode!=='sqft'||area!==null,'Enter the area for per-sq-ft pricing.');
+     // The legacy area_sqft column stores Ankanam counts when the rate unit is Ankanam.
+     assert(area===null||Number.isFinite(area)&&area>0&&area<=1e9,'Enter a valid area in the selected unit.');
+     assert(!requireArea||!rateUnits[mode]||area!==null,'Enter the unit area for unit-rate pricing.');
      return {mode,price,area_sqft:area};
    }
    // Older clients may omit units; preserve inventory on such edits.
@@ -319,7 +365,7 @@ async function api(req,env,u) {
      assert(label&&!labels.has(label.toLowerCase()),'Enter a unique flat or plot label for each unit.');
      labels.add(label.toLowerCase());
      assert(typeof unit.sold==='boolean','Choose an availability status for each unit.');
-     return {label,sold:unit.sold,...validatedPrice(unit.mode,unit.price,unit.area_sqft)};
+     return {label,sold:unit.sold,...validatedPrice(unit.mode,unit.price,unit.area_sqft,true)};
    });
    const available=units.filter(unit=>!unit.sold);
    const basis=(available.length?available:units).reduce((lowest,unit)=>
@@ -328,9 +374,81 @@ async function api(req,env,u) {
    const price=unitPrice(basis);
    const cover=url(str(body.cover,2000));
    assert(!body.cover||cover,'Use a valid HTTPS cover image URL.');
-   const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),url(str(body.video,2000)),status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
-   if(existing)await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=?',...values,existing.id);
+   if(!existing||clientSubmission){
+     const images=[...new Set([cover,...pictures].filter(Boolean))];
+     assert(images.length>=4,'Upload at least four distinct property photos.');
+     assert(env.BUCKET,'Image uploads are unavailable.',503);
+     const objects=await Promise.all(images.map(image=>{
+       const address=new URL(image);
+       const match=address.pathname.match(/^\/media\/([0-9a-f-]{36})$/i);
+       return address.origin===u.origin&&!address.search&&!address.hash&&match?env.BUCKET.head(match[1]):null;
+     }));
+     assert(objects.every(object=>object&&object.size>0&&object.size<=2000000&&
+       ['image/jpeg','image/png','image/webp','image/avif'].includes(object.httpMetadata?.contentType)),
+       'Upload each photo through BhooRealty and keep it at 2 MB or smaller.');
+   }
+   // The video column accepts the original single URL or a JSON array of ordered URLs.
+   const submittedVideos=body.videos??(Object.hasOwn(body,'video')?[body.video]:propertyVideos(existing||{}));
+   assert(Array.isArray(submittedVideos)&&submittedVideos.length<=8,'Add up to eight video links.');
+   const videos=[...new Set(submittedVideos.map(value=>{
+     assert(typeof value==='string'&&value.length<=2000,'Enter a valid video link.');
+     const normalized=url(value.trim());
+     assert(!value.trim()||normalized,'Use HTTPS video links.');
+     return normalized;
+   }).filter(Boolean))];
+   const savedMap=propertyMedia(existing||{}).map;
+   let map=savedMap;
+   if(Object.hasOwn(body,'map_link')){
+     const linkText=String(body.map_link??'').trim();
+     assert(linkText.length<=4000,'The Google Maps link is too long.');
+     if(!linkText)map=null;
+     else if(linkText!==savedMap?.link){
+       const pin=await resolveMapsPin(linkText);
+       assert(pin,'Paste the Google Maps share link for a dropped pin, or a Google Maps URL with latitude and longitude.');
+       map={link:linkText,pin};
+     }
+   }
+   let rera=propertyMedia(existing||{}).rera;
+   if(Object.hasOwn(body,'rera_number')||Object.hasOwn(body,'rera_url')){
+     const number=str(body.rera_number,100);
+     const authority=str(body.rera_url,2000);
+     const website=url(authority);
+     assert((!number&&!authority)||(number&&website),'Provide both the RERA registration number and the authority HTTPS website, or leave both blank.');
+     rera=number?{number,website}:null;
+   }
+   const video=map||rera?JSON.stringify({videos,map,rera}):videos.length>1?JSON.stringify(videos):videos[0]||'';
+   const values=[title,city,area,type,price.price,description,JSON.stringify(pictures),video,status,cover,price.price_unit,price.area_sqft,Number(price.price_onwards),JSON.stringify(units)];
+   if(existing){
+     const saved=await run('UPDATE listings SET title=?,city=?,area=?,type=?,price=?,description=?,pictures=?,video=?,status=?,cover=?,price_unit=?,area_sqft=?,price_onwards=?,units=? WHERE id=? AND status != \'deleted\'',...values,existing.id);
+     assert(saved.meta.changes,'Property unavailable.',404);
+   }
    else await run('INSERT INTO listings(id,owner,title,city,area,type,price,description,pictures,video,status,cover,price_unit,area_sqft,price_onwards,units) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',crypto.randomUUID(),target.id,...values);
+   if(clientSubmission){
+     if(env.RESEND_API_KEY&&env.LISTING_EMAIL_FROM&&env.OWNER_SETUP_EMAIL){
+       try{
+         const delivery=await fetch('https://api.resend.com/emails',{
+           method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+           body:JSON.stringify({from:env.LISTING_EMAIL_FROM,to:[env.OWNER_SETUP_EMAIL],
+             subject:'BhooRealty property pending review',
+             text:title+' was submitted for approval. Review it at '+u.origin+'/dashboard/properties#dashboard-pending-review'}),
+           signal:AbortSignal.timeout(4000)
+         });
+         if(!delivery.ok)console.warn('Property review email failed',delivery.status);
+       }catch{console.warn('Property review email failed');}
+     }
+     return json({ok:true,submittedForApproval:true});
+   }
+ } else if(path==='delete-listing'){
+   assert(owner,'Super Admin access required.',403);
+   // Keep the original row so historical enquiries remain available.
+   const removed=await run("UPDATE listings SET status='deleted' WHERE id=? AND status!='deleted'",str(body.id));
+   assert(removed.meta.changes,'Property unavailable.',404);
+ } else if(path==='review-listing'){
+   assert(owner,'Super Admin access required.',403);
+   assert(['approve','reject'].includes(body.decision),'Choose Approve or Reject.');
+   const status=body.decision==='approve'?'published':'rejected';
+   const result=await run("UPDATE listings SET status=? WHERE id=? AND status='pending'",status,str(body.id));
+   assert(result.meta.changes,'This property is no longer pending review.',409);
  } else if(path==='saved-property'){
    assert(canOptIn(me.role),'Saving properties is available to Buyers and Clients.',403);
    const propertyId=str(body.id);
@@ -380,6 +498,7 @@ export default {async fetch(req,env){
    const [,section,encodedKey]=u.pathname.split('/');
    const key=section==='properties'&&encodedKey?decodeURIComponent(encodedKey):null;
    const data=await pageData(req,env,{catalog,key,dashboard:section==='dashboard',account:section==='account',view:encodedKey||'overview',params:u.searchParams});
+   if(key&&!data.signedIn)return Response.redirect(u.origin+'/?signin_required=1',302);
    if(section==='account'&&data.me)return Response.redirect(u.origin+'/dashboard',302);
    if(section==='dashboard'&&!data.me)return Response.redirect(u.origin+'/account',302);
    if(!data.me?.id)delete data.me;
@@ -387,29 +506,61 @@ export default {async fetch(req,env){
    const accountLabel=data.me?'My Dashboard':data.signedIn?'My Account':'Login / Register';
    let html=catalog?HTML:HTML.replace(/<main id="landing">[\s\S]*?<\/main>/,'');
    if(!catalog&&!policy)html=html.replace('id="interior" hidden','id="interior" aria-busy="true"');
-   if(policy)html=html.replace(/<title>.*?<\/title>/,'<title>'+policy.title+' | BhooRealty</title>').replace('<!-- policy -->','<main class="interior"><div class="wrap"><article class="policy-copy"><!-- home-icon --><h1>'+policy.title+'</h1><p>Effective 1 December 2026</p>'+policy.content+'</article></div></main>');
+   if(policy)html=html.replace('<html lang="en">','<html lang="en" class="legal-document">').replace(/<title>.*?<\/title>/,'<title>'+policy.title+' | BhooRealty</title>').replace('<!-- policy -->','<main class="interior"><div class="wrap"><article class="policy-copy"><!-- home-icon --><h1>'+policy.title+'</h1><p>Effective 1 December 2026</p>'+policy.content+'</article></div></main>');
    if(u.pathname!=='/')html=html.replace('class="home-page"',u.pathname==='/properties'?'class="inner-page catalog"':'class="inner-page"');
    if(catalog){
      data.locations=[...data.locations,...data.listings.map(({city,area})=>({city,area}))];
-     html=renderCatalog(html,data.listings,data.locations,data.settings,u.searchParams);
+     html=renderCatalog(html,data.listings,data.locations,data.settings,u.searchParams,u.pathname==='/');
+     if(u.pathname==='/'){
+       const published=data.listings.filter(listing=>listing.status==='published');
+       const locations=new Set(published.filter(listing=>listing.city&&listing.area)
+         .map(listing=>JSON.stringify([listing.city.trim().toLowerCase(),listing.area.trim().toLowerCase()])));
+       const {n:registeredUsers}=await database(env).first("SELECT COUNT(*) AS n FROM accounts WHERE role IN ('user','client') AND id!='preview-catalog'");
+       const numbers=new Intl.NumberFormat('en-IN');
+       const statistics=[
+         ['Registered Users',registeredUsers,'<circle cx="12" cy="7" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2M2 20v-2a4 4 0 0 1 3-4m17 6v-2a4 4 0 0 0-3-4"/><circle cx="4.5" cy="9" r="2"/><circle cx="19.5" cy="9" r="2"/>'],
+         ['Listed Properties',published.length,'<path d="m3 10 9-7 9 7m-2-1v12H5V9m5 12v-7h4v7"/>'],
+         ['Locations',locations.size,'<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>']
+       ];
+       html=html.replace('<!-- theme-statistics -->','<div class="wrap"><dl class="theme-statistics" aria-label="BhooRealty statistics">'+
+         statistics.map(([label,value,icon])=>'<div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg><div><dt>'+label+'</dt><dd>'+numbers.format(value)+'</dd></div></div>').join('')+
+         '</dl></div>');
+     }
+     if(u.pathname==='/'){
+       const photoListing=data.listings.find(listing=>listing.status==='published'&&cover(listing));
+       if(photoListing)html=html.replace(/<img[^>]* data-closing-photo>/,()=>'<img loading="lazy" decoding="async" src="'+esc(cover(photoListing))+'" alt="'+esc(photoListing.title)+'">');
+     }
      delete data.listings;
      if(u.pathname==='/properties')html=html.replace(/<section class="(?:about|inspire|cta)"[^>]*>[\s\S]*?<\/section>/g,'')
-       .replace(/<img id="heroImage"[^>]*>/,'');
+       .replace(/<section class="hero">[\s\S]*?<\/section>/,'<section class="catalog-intro"><div class="wrap"><h1>Properties</h1></div></section>');
    }
    html=html.replace(/<nav class="navlinks">.*?<\/nav>/s,()=>'<nav class="navlinks" aria-label="Main navigation">'+
      data.settings.menus.map(({label,href})=>'<a href="'+esc(href)+'">'+esc(label)+'</a>').join('')+'</nav>');
    html=html.replace(/<!--copy:([a-z_]+)-->(.*?)<!--\/copy-->/gs,(_,key,markup)=>
      Object.hasOwn(data.settings.copy,key)?esc(data.settings.copy[key]):markup)
-     .replace('<h1 id="hero-heading">Find a home<br>for a <em>brighter</em><br>tomorrow.</h1>',()=>data.settings.heading===defaults.heading?
-       '<h1 id="hero-heading">Find a home<br>for a <em>brighter</em><br>tomorrow.</h1>':'<h1 id="hero-heading">'+esc(data.settings.heading)+'</h1>')
-     .replace('<p>'+defaults.intro+'</p>',()=>'<p>'+esc(data.settings.intro)+'</p>')
+     .replace('<h1 id="hero-heading"><em>Bhoo</em><br>Realty</h1>',()=>data.settings.heading===defaults.heading?
+       '<h1 id="hero-heading"><em>Bhoo</em><br>Realty</h1>':'<h1 id="hero-heading" class="custom-hero-heading">'+esc(data.settings.heading)+'</h1>')
+     .replace('<p>Find, list and discover properties with trust and transparency.</p>',()=>data.settings.intro===defaults.intro?
+       '<p>Find, list and discover properties with trust and transparency.</p>':'<p>'+esc(data.settings.intro)+'</p>')
      .replace('href="tel:+919014323131">+91 90143 23131',()=> 'href="tel:+'+esc(data.settings.contact)+'">'+
        (data.settings.contact===defaults.contact?'+91 90143 23131':'+'+esc(data.settings.contact)))
      .replaceAll('href="https://wa.me/919014323131"','href="https://wa.me/'+esc(data.settings.contact)+'"')
      .replaceAll('href="https://www.youtube.com/@bhoorealty"', 'href="'+esc(data.settings.youtube)+'"')
      .replaceAll('href="/landing-video"', 'href="'+esc(data.settings.landing_video||data.settings.youtube)+'"');
    if(section==='dashboard'&&encodedKey==='settings'&&data.me.role==='super_admin')data.copyDefaults=DEFAULT_COPY;
-   html=html.replaceAll('<!-- home-icon -->',()=>'<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a>');
+   const pageNavigation='<nav class="page-navigation" aria-label="Page history">'+
+     '<button type="button" class="icon-action" data-history-step="back" aria-label="Back" title="Back" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg></button>'+
+     '<button type="button" class="icon-action" data-history-step="forward" aria-label="Forward" title="Forward" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>'+
+     '<a class="icon-action" href="/"'+iconLabel('BhooRealty home')+'>'+actionIcon('home')+'</a></nav>';
+   html=html.replaceAll('<!-- home-icon -->',()=>pageNavigation);
+   if(u.pathname==='/properties')html=html.replace('<main id="landing">','<main id="landing"><div class="wrap catalog-navigation">'+pageNavigation+'</div>');
+   if(!data.signedIn){
+     const videoLinks=new Set([data.settings.youtube,data.settings.landing_video].filter(Boolean).map(esc));
+     html=html.replace(/(<a\b[^>]*\bhref=")([^"]*)(")/gi,(markup,start,href,end)=>{
+       const protectedLink=/^\/properties\/[^/?#]+/.test(href)||videoLinks.has(href);
+       return protectedLink?start.replace(/^<a\b/i,'<a data-signin-required')+'/account'+end:markup;
+     });
+   }
    const payload=JSON.stringify(data).replaceAll('<','\\u003c');
    html=html.replace('<a href="/account" class="navcta" id="account">Login / Register</a>',
       '<a href="'+accountHref+'" class="navcta" id="account">'+accountLabel+'</a>')
